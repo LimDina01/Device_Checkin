@@ -50,7 +50,10 @@ class MiniAppController extends Controller
             'platform' => ['nullable', 'string', 'max:30'],
         ]);
 
-        $username = ltrim(trim((string) ($data['username'] ?? $tgUser['username'] ?? '')), '@');
+        $tgUsername = ltrim(trim((string) ($tgUser['username'] ?? '')), '@');
+        $username = $tgUsername !== ''
+            ? $tgUsername
+            : ltrim(trim((string) ($data['username'] ?? '')), '@');
         if ($username === '') {
             throw ValidationException::withMessages([
                 'username' => ['Please enter your username.'],

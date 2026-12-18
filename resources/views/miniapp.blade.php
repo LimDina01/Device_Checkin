@@ -93,6 +93,10 @@
             border: 1px solid rgba(128, 128, 128, .18);
             font-size: .82rem;
         }
+        input[readonly] {
+            opacity: .75;
+            cursor: not-allowed;
+        }
         #result {
             margin: 12px 0 0;
             padding: 10px 12px;
@@ -289,7 +293,9 @@
         $('tg-display-name').textContent = [t.first_name, t.last_name].filter(Boolean).join(' ') || '-';
         if (data.registered) { state = data.person; renderHome(state); }
         else {
-            $('username').value = t.username || '';
+            const tgUsername = (t.username || '').trim();
+            $('username').value = tgUsername;
+            $('username').readOnly = tgUsername !== '';
             show('register');
         }
     }).catch((e) => { show('loading', false); fail(e.message); });
