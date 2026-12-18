@@ -1,0 +1,40 @@
+<?php
+
+return [
+    // Bot token from @BotFather. Used only to verify Telegram initData (no outbound calls).
+    'telegram_bot_token' => env('TELEGRAM_BOT_TOKEN'),
+
+    // How old (seconds) Telegram initData may be before we reject it.
+    'init_data_max_age' => (int) env('TELEGRAM_INIT_DATA_MAX_AGE', 86400),
+
+    // Comma separated CIDRs that count as "office network". Requests from
+    // anywhere else get "please connect to office Wi-Fi".
+    'office_cidrs' => array_values(array_filter(array_map('trim', explode(',', (string) env('OFFICE_CIDRS', '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16'))))),
+
+    // Timezone used when showing dates on the admin page.
+    'display_timezone' => env('DISPLAY_TIMEZONE', 'Asia/Phnom_Penh'),
+
+    // Pairing codes for devices without Telegram (laptops etc.).
+    'pairing_code_ttl_minutes' => (int) env('PAIRING_CODE_TTL_MINUTES', 15),
+
+    // Order in which MAC lookup sources are tried.
+    'lookup_drivers' => array_values(array_filter(array_map('trim', explode(',', (string) env('MAC_LOOKUP_DRIVERS', 'meraki,ruijie'))))),
+
+    'meraki' => [
+        'api_key' => env('MERAKI_API_KEY'),
+        'base_url' => env('MERAKI_BASE_URL', 'https://api.meraki.com/api/v1'),
+        // One or more Meraki network IDs (Dashboard > Network-wide), comma separated.
+        'network_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('MERAKI_NETWORK_IDS', ''))))),
+        // How far back (seconds) to look for the client in Meraki.
+        'timespan' => (int) env('MERAKI_TIMESPAN', 3600),
+        // Write "Owner name (@username)" as the client name in Meraki.
+        'write_names' => filter_var(env('MERAKI_WRITE_NAMES', true), FILTER_VALIDATE_BOOL),
+        'timeout' => (int) env('MERAKI_TIMEOUT', 8),
+    ],
+
+    'ruijie' => [
+        // Not wired up yet: depends on how the RG-AP840-L APs are managed
+        // (Ruijie Cloud API, on-site controller/EG gateway, or standalone).
+        'enabled' => filter_var(env('RUIJIE_ENABLED', false), FILTER_VALIDATE_BOOL),
+    ],
+];
