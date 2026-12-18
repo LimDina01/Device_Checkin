@@ -98,7 +98,7 @@ class PairingAndAdminTest extends TestCase
             ->assertSessionHas('status');
 
         $this->assertFalse(\App\Services\MacLookup\MerakiLookup::autoSyncEnabled());
-        $this->get('/admin')->assertOk()->assertSee('Manual')->assertSee('Switch to Auto');
+        $this->get('/admin')->assertOk()->assertSee('Manual Mode');
 
         Http::fake([
             'https://api.meraki.com/api/v1/networks/N_HQ/clients?*' => Http::response([
@@ -116,5 +116,54 @@ class PairingAndAdminTest extends TestCase
             ->assertRedirect('/admin');
 
         $this->assertTrue(\App\Services\MacLookup\MerakiLookup::autoSyncEnabled());
+    }
+
+    public function test_admin_can_edit_delete_filter_and_paginate_devices(): void
+    {
+        $p = $this->person();
+        $d1 = Device::create([
+            'person_id' => $p->id,
+            'mac' => 'f0:18:98:11:22:33',
+            'last_ip' => '192.168.10.25',
+            'label' => 'iPhone',
+            'lookup_source' => 'meraki',
+            'network_id' => 'N_HQ',
+            'named_in_controller_at' => now(),
+            'last_seen_at' => now(),
+        ]);
+        $d2 = Device::create([
+            'person_id' => $p->id,
+            'mac' => null,
+            'last_ip' => '192.168.10.26',
+            'label' => 'Windows PC',
+            'last_seen_at' => now()->subMinute(),
+        ]);
+
+        // Status filtering and per_page
+        $this->get('/admin?status=named&per_page=15')->assertOk()->assertSee('f0:18:98:11:22:33')->assertDontSee('192.168.10.26');
+        $this->get('/admin?status=pending')->assertOk()->assertSee('192.168.10.26')->assertDontSee('f0:18:98:11:22:33');
+
+        // Edit user & device (and queue Meraki re-sync)
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->patch("/admin/devices/{$d1->id}", [
+            'real_name' => 'Sok Dara Updated',
+            'department' => 'Executive',
+            'telegram_username' => '@dara_exec',
+            'label' => 'Boss iPhone',
+            'resync_meraki' => '1',
+        ])->assertRedirect()->assertSessionHas('status');
+
+        $p->refresh();
+        $d1->refresh();
+        $this->assertSame('Sok Dara Updated', $p->real_name);
+        $this->assertSame('Executive', $p->department);
+        $this->assertSame('dara_exec', $p->telegram_username);
+        $this->assertSame('Boss iPhone', $d1->label);
+        $this->assertSame('queued', $d1->naming_note);
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\NameDeviceInMeraki::class);
+
+        // Delete device
+        $this->delete("/admin/devices/{$d2->id}")->assertRedirect()->assertSessionHas('status');
+        $this->assertDatabaseMissing('devices', ['id' => $d2->id]);
     }
 }

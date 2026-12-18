@@ -1,6 +1,12 @@
 @extends('layouts.app')
 @push('head')
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        .wrap {
+            padding-top: calc(20px + var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
+            padding-bottom: calc(40px + var(--tg-safe-area-inset-bottom, 0px));
+        }
+    </style>
 @endpush
 @section('content')
     <h1>CBVH Device Check-in</h1>
@@ -63,7 +69,11 @@
     const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
     let state = null;
 
-    if (tg) { tg.ready(); tg.expand(); }
+    if (tg) {
+        tg.ready();
+        tg.expand();
+        try { tg.requestFullscreen?.(); } catch {}
+    }
 
     if (!tg || !tg.initData) {
         show('loading', false);

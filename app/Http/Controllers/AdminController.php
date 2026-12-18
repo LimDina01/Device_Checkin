@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\NameDeviceInMeraki;
 use App\Models\Device;
 use App\Models\MerakiClient;
+use App\Models\Person;
 use App\Services\MacLookup\MerakiLookup;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -14,6 +16,15 @@ class AdminController extends Controller
     public function index(Request $request)
     {
         $q = trim((string) $request->query('q', ''));
+        $status = (string) $request->query('status', 'all');
+        if (! in_array($status, ['all', 'named', 'pending', 'attention'], true)) {
+            $status = 'all';
+        }
+
+        $perPage = (int) $request->query('per_page', 25);
+        if (! in_array($perPage, [15, 25, 50, 100], true)) {
+            $perPage = 25;
+        }
 
         $devices = Device::with('person')
             ->when($q !== '', function ($query) use ($q) {
@@ -22,22 +33,89 @@ class AdminController extends Controller
                     ->where('mac', 'like', $like)
                     ->orWhere('last_ip', 'like', $like)
                     ->orWhere('label', 'like', $like)
+                    ->orWhere('ssid', 'like', $like)
+                    ->orWhere('ap_name', 'like', $like)
                     ->orWhereHas('person', fn ($p) => $p
                         ->where('real_name', 'like', $like)
                         ->orWhere('telegram_username', 'like', $like)
+                        ->orWhere('telegram_first_name', 'like', $like)
+                        ->orWhere('telegram_last_name', 'like', $like)
                         ->orWhere('department', 'like', $like)));
             })
+            ->when($status === 'named', fn ($query) => $query->whereNotNull('named_in_controller_at'))
+            ->when($status === 'pending', fn ($query) => $query->whereNull('mac'))
+            ->when($status === 'attention', fn ($query) => $query->whereNotNull('mac')->whereNull('named_in_controller_at'))
             ->orderByDesc('last_seen_at')
-            ->paginate(50)
+            ->paginate($perPage)
             ->withQueryString();
 
         return view('admin', [
             'devices' => $devices,
             'q' => $q,
+            'status' => $status,
+            'perPage' => $perPage,
+            'stats' => [
+                'totalDevices' => Device::count(),
+                'totalPeople' => Person::count(),
+                'namedInMeraki' => Device::whereNotNull('named_in_controller_at')->count(),
+                'pendingMacs' => Device::whereNull('mac')->count(),
+                'attentionCount' => Device::whereNotNull('mac')->whereNull('named_in_controller_at')->count(),
+            ],
             'autoSync' => MerakiLookup::autoSyncEnabled(),
             'cachedClientsCount' => MerakiClient::count(),
             'lastSyncedAt' => MerakiLookup::lastSyncedAt(),
         ]);
+    }
+
+    public function updateDevice(Request $request, Device $device)
+    {
+        $data = $request->validate([
+            'real_name' => ['required', 'string', 'min:2', 'max:100'],
+            'department' => ['nullable', 'string', 'max:100'],
+            'telegram_username' => ['nullable', 'string', 'max:100'],
+            'label' => ['nullable', 'string', 'max:100'],
+            'resync_meraki' => ['nullable', 'boolean'],
+        ]);
+
+        $person = $device->person;
+        if ($person) {
+            $username = ltrim(trim((string) ($data['telegram_username'] ?? '')), '@');
+            $person->update([
+                'real_name' => trim($data['real_name']),
+                'department' => isset($data['department']) && trim($data['department']) !== '' ? trim($data['department']) : null,
+                'telegram_username' => $username !== '' ? $username : null,
+            ]);
+        }
+
+        $device->label = isset($data['label']) && trim($data['label']) !== '' ? trim($data['label']) : null;
+
+        $queued = false;
+        if ($request->boolean('resync_meraki') && $device->mac && $device->lookup_source) {
+            $device->naming_note = 'queued';
+            $device->named_in_controller_at = null;
+            $queued = true;
+        }
+        $device->save();
+
+        if ($queued) {
+            NameDeviceInMeraki::dispatch($device->id);
+        }
+
+        $msg = 'Updated '.($person?->real_name ?? 'device').'.';
+        if ($queued) {
+            $msg .= ' Re-syncing name to Meraki.';
+        }
+
+        return back()->with('status', $msg);
+    }
+
+    public function destroyDevice(Device $device)
+    {
+        $name = $device->person?->real_name ?? 'Device';
+        $mac = $device->mac ?? $device->last_ip;
+        $device->delete();
+
+        return back()->with('status', "Removed device {$mac} ({$name}).");
     }
 
     public function setSyncMode(Request $request)
