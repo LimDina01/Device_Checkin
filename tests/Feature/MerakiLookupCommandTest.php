@@ -28,12 +28,12 @@ class MerakiLookupCommandTest extends TestCase
     public function test_newest_client_wins_when_ip_was_reused_with_iso_dates(): void
     {
         Http::fake(['*/networks/N_HQ/clients*' => Http::response([
-            ['ip' => '172.16.230.39', 'mac' => 'ea:8e:9e:fd:67:b8', 'lastSeen' => '2026-10-14T02:29:08Z'],
-            ['ip' => '172.16.230.39', 'mac' => 'e0:e2:58:cd:bd:88', 'lastSeen' => '2026-12-18T02:55:11Z'],
+            ['ip' => '192.168.10.39', 'mac' => 'ea:00:00:00:00:01', 'lastSeen' => '2026-10-14T02:29:08Z'],
+            ['ip' => '192.168.10.39', 'mac' => 'f0:18:98:aa:bb:cc', 'lastSeen' => '2026-12-18T02:55:11Z'],
         ])]);
 
-        $this->artisan('meraki:lookup', ['ip' => '172.16.230.39'])
-            ->expectsOutputToContain('E0-E2-58-CD-BD-88')
+        $this->artisan('meraki:lookup', ['ip' => '192.168.10.39'])
+            ->expectsOutputToContain('F0-18-98-AA-BB-CC')
             ->assertSuccessful();
     }
 

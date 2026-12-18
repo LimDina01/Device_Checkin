@@ -73,17 +73,17 @@ Full guide: https://claude.ai/artifact/WqBuHm6DaoQMub9snhh3ok
 
 ## 8. Status (2026-12-18)
 - The app is built and all tests pass (33). Local git on `main` (f10abbc, 69a428a, 3d4b1c3, 2e81095, 9c56d7a, ...). Not pushed anywhere (no remote).
-- **Meraki works:** `meraki:lookup 172.16.230.39` returned the dev PC's real MAC (e0:e2:58:cd:bd:88, SSID CBVH-IT, AP CBVH-PP-F2-AP03). Org "Cheang Bak Vanhong" has 4 wireless networks, all in `MERAKI_NETWORK_IDS`: N_667095694804406317 CBVH-PNH-Meraki-AP (HQ, SSIDs CBVH-Guest/IT/Staff/VIP), N_667095694804457716 SRE, N_667095694804477627 BTB, N_667095694804539078 BTK.
+- **Meraki works:** `meraki:lookup <dev PC's Wi-Fi IP>` returned the dev PC's real MAC (the same as `getmac`). The Meraki organization has 4 wireless networks (HQ/PNH, SRE, BTB, BTK); their IDs are set in `.env` as `MERAKI_NETWORK_IDS`.
 - Dev PC PHP note: php.ini had no CA bundle, so HTTPS calls failed. Fixed with `curl.cainfo`/`openssl.cafile` = C:\php-8.5.12\extras\ssl\cacert.pem (backup php.ini.bak-20261218). A server needs a CA bundle too.
 - Meraki can list several clients with the same IP (old leases), so the lookup picks the most recently seen one.
 - The dev PC is on Wi-Fi with a real (non-random) MAC, so it is a good first test device.
-- Local HTTPS on the dev PC is half done: DB migrated, `APP_URL=https://checkin.cbvh66.com`, `C:\caddy\Caddyfile` written, `php artisan serve`, `schedule:work` and `queue:work` run in their own windows. Still to do: convert the PFX to `C:\certs\cbvh66.crt/.key` and install Caddy (both waited for the owner's approval), and add `172.16.230.39 checkin.cbvh66.com` to the hosts file (needs admin). `checkin.cbvh66.com` has no DNS record yet; ports 443 and 8000 were free.
+- Local HTTPS on the dev PC is half done: DB migrated, `APP_URL=https://checkin.cbvh66.com`, `C:\caddy\Caddyfile` written, `php artisan serve`, `schedule:work` and `queue:work` run in their own windows. The certificate is converted to `C:\certs\cbvh66.crt/.key` (outside the repo). Still to do: install Caddy, and add `<dev PC's Wi-Fi IP> checkin.cbvh66.com` to the hosts file (needs admin). `checkin.cbvh66.com` has no DNS record yet; ports 443 and 8000 were free.
 - Hosting is not decided: the dev PC first, then an internal server. Spec: Ubuntu 24.04, 2 vCPU, 2–4 GB RAM, 30 GB, fixed private IP reachable from the Wi-Fi VLANs on 443, outbound to api.meraki.com.
 
 ## 9. Open items
 - [ ] Create the bot (suggested `@cbvh_checkin_bot`), put the token in .env, and set the menu button to the app URL
 - [ ] Real DNS record `checkin.cbvh66.com` pointing to the server's private IP (for phones)
-- [ ] **Ruijie RG-AP840-L lookup:** depends on how those APs are managed (Ruijie Cloud API / on-site controller or EG / standalone, which would mean using the DHCP leases). DHCP server seen: 192.168.11.102.
+- [ ] **Ruijie RG-AP840-L lookup:** depends on how those APs are managed (Ruijie Cloud API / on-site controller or EG / standalone, which would mean using the DHCP leases).
 - [ ] Production server + `deploy.sh`: cron for `schedule:run` every minute (as in Booking_System) **and** a queue worker kept alive by supervisor/systemd (`php artisan queue:work --tries=5`), plus a CA bundle for PHP
 - [ ] Renew the `*.cbvh66.com` certificate before **12 Feb 2027**
 - [ ] Rotate the Meraki API key before production (the owner will do this)
