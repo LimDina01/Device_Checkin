@@ -4,7 +4,6 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <title>@yield('title', 'CBVH Device Check-in')</title>
-    @stack('head')
     <style>
         :root {
             --bg: var(--tg-theme-bg-color, #ffffff);
@@ -37,6 +36,7 @@
         th { background: var(--card); position: sticky; top: 0; }
         .hidden { display: none; }
     </style>
+    @stack('head')
 </head>
 <body>
     <div class="wrap @yield('wrap-class')">

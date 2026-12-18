@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('wrap-class', 'mini-wrap')
 @push('head')
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
@@ -10,7 +11,7 @@
             --safe-top: 16px;
             --safe-bottom: 28px;
         }
-        .wrap {
+        .wrap.mini-wrap {
             max-width: 520px;
             padding: calc(12px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
         }
