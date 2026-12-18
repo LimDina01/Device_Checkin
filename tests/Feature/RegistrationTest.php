@@ -197,28 +197,23 @@ class RegistrationTest extends TestCase
             ->assertOk()->assertJsonPath('registered', false)->assertJsonPath('telegram.username', 'sokdara');
     }
 
-    public function test_username_is_required_and_profile_edit_is_locked_by_default(): void
+    public function test_telegram_name_is_auto_saved_and_profile_edit_is_locked_by_default(): void
     {
         $noUsernameInit = TelegramInitData::sign(['id' => 3003, 'first_name' => 'Telegram', 'last_name' => 'Nick'], config('checkin.telegram_bot_token'));
 
-        $this->fromIp('192.168.10.25')
-            ->postJson('/api/register', ['initData' => $noUsernameInit, 'real_name' => 'True Name'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors('username');
-
         $this->fakeMeraki('192.168.10.25', 'aa:bb:cc:dd:ee:01');
         $this->fromIp('192.168.10.25')
-            ->postJson('/api/register', ['initData' => $noUsernameInit, 'real_name' => 'True Name', 'username' => '@truename'])
+            ->postJson('/api/register', ['initData' => $noUsernameInit, 'real_name' => 'True Name'])
             ->assertOk();
 
         $person = Person::where('telegram_id', 3003)->firstOrFail();
         $this->assertSame('Telegram', $person->telegram_first_name);
         $this->assertSame('Nick', $person->telegram_last_name);
-        $this->assertSame('truename', $person->telegram_username);
+        $this->assertNull($person->telegram_username);
         $this->assertSame('True Name', $person->real_name);
 
         $this->fromIp('192.168.10.25')
-            ->postJson('/api/register', ['initData' => $noUsernameInit, 'real_name' => 'Other Name', 'username' => 'truename'])
+            ->postJson('/api/register', ['initData' => $noUsernameInit, 'real_name' => 'Other Name'])
             ->assertForbidden();
     }
 }

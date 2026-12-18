@@ -45,25 +45,16 @@ class MiniAppController extends Controller
 
         $data = $request->validate([
             'real_name' => ['required', 'string', 'min:2', 'max:100'],
-            'username' => ['nullable', 'string', 'max:100'],
             'department' => ['nullable', 'string', 'max:100'],
             'platform' => ['nullable', 'string', 'max:30'],
         ]);
 
         $tgUsername = ltrim(trim((string) ($tgUser['username'] ?? '')), '@');
-        $username = $tgUsername !== ''
-            ? $tgUsername
-            : ltrim(trim((string) ($data['username'] ?? '')), '@');
-        if ($username === '') {
-            throw ValidationException::withMessages([
-                'username' => ['Please enter your username.'],
-            ]);
-        }
 
         $person = Person::updateOrCreate(
             ['telegram_id' => $tgUser['id']],
             [
-                'telegram_username' => $username,
+                'telegram_username' => $tgUsername !== '' ? $tgUsername : null,
                 'telegram_first_name' => $tgUser['first_name'] ?? null,
                 'telegram_last_name' => $tgUser['last_name'] ?? null,
                 'real_name' => trim($data['real_name']),

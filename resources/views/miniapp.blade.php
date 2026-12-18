@@ -122,16 +122,13 @@
 
     <div id="error" class="card hidden"><p class="err" id="error-text" style="margin:0"></p></div>
 
-    {{-- First time: Telegram name auto-saved; ask for true name, username, and optional department --}}
+    {{-- First time: Telegram name auto-saved; ask for true name and optional department --}}
     <div id="register" class="card hidden">
         <strong>First time? Tell us who you are.</strong>
-        <div class="tg-box">
-            <span class="hint">Telegram name (auto-saved):</span> <strong id="tg-display-name">-</strong>
-        </div>
-        <label for="real_name">Your true name (as at work)</label>
+        <label for="tg_display_name">Telegram name</label>
+        <input id="tg_display_name" readonly>
+        <label for="real_name">True name</label>
         <input id="real_name" maxlength="100" autocomplete="name" placeholder="e.g. Sok Dara" required>
-        <label for="username">Username</label>
-        <input id="username" maxlength="100" autocomplete="username" placeholder="e.g. sokdara" required>
         <label for="department">Department (optional)</label>
         <input id="department" maxlength="100" placeholder="e.g. IT">
         <button id="btn-register">Save and register this device</button>
@@ -262,7 +259,6 @@
     $('btn-register').onclick = (e) => busy(e.target, async () => {
         const data = await api('register', {
             real_name: $('real_name').value,
-            username: $('username').value,
             department: $('department').value,
         });
         state = data.person; renderHome(state); showResult(data.device);
@@ -290,12 +286,11 @@
     api('session').then((data) => {
         show('loading', false);
         const t = data.telegram || {};
-        $('tg-display-name').textContent = [t.first_name, t.last_name].filter(Boolean).join(' ') || '-';
+        const fullName = [t.first_name, t.last_name].filter(Boolean).join(' ');
+        const handle = t.username ? '@' + t.username : '';
+        $('tg_display_name').value = [fullName, handle ? `(${handle})` : ''].filter(Boolean).join(' ') || '-';
         if (data.registered) { state = data.person; renderHome(state); }
         else {
-            const tgUsername = (t.username || '').trim();
-            $('username').value = tgUsername;
-            $('username').readOnly = tgUsername !== '';
             show('register');
         }
     }).catch((e) => { show('loading', false); fail(e.message); });
