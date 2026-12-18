@@ -2,24 +2,121 @@
 @push('head')
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
+        html, body {
+            overscroll-behavior-y: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        :root {
+            --safe-top: 16px;
+            --safe-bottom: 28px;
+        }
         .wrap {
-            padding-top: calc(20px + var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
-            padding-bottom: calc(40px + var(--tg-safe-area-inset-bottom, 0px));
+            max-width: 520px;
+            padding: calc(12px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
+        }
+        .mini-head {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        .mini-badge {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: var(--btn);
+            color: var(--btn-text);
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+        }
+        .mini-head h1 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin: 0;
+            letter-spacing: -.01em;
+        }
+        .mini-head .hint {
+            margin: 2px 0 0;
+            font-size: .84rem;
+            line-height: 1.35;
+        }
+        .card {
+            border-radius: 14px;
+            padding: 16px;
+            margin: 12px 0;
+            border: 1px solid rgba(128, 128, 128, .14);
+        }
+        .card-title {
+            font-size: .82rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            color: var(--hint);
+            margin-bottom: 6px;
+        }
+        .hello-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .hello-name {
+            font-size: 1.08rem;
+            font-weight: 700;
+        }
+        .tg-box {
+            margin: 10px 0 4px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: var(--bg);
+            border: 1px solid rgba(128, 128, 128, .18);
+            font-size: .88rem;
+        }
+        .device {
+            padding: 12px 0;
+            align-items: center;
+        }
+        .device-mac {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 7px;
+            background: var(--bg);
+            border: 1px solid rgba(128, 128, 128, .18);
+            font-size: .82rem;
+        }
+        #result {
+            margin: 12px 0 0;
+            padding: 10px 12px;
+            border-radius: 10px;
+            font-size: .88rem;
+            line-height: 1.4;
+            background: var(--bg);
         }
     </style>
 @endpush
 @section('content')
-    <h1>CBVH Device Check-in</h1>
-    <p class="hint">Registers this phone or computer as yours on the office Wi-Fi.</p>
+    <div class="mini-head">
+        <div class="mini-badge" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>
+            </svg>
+        </div>
+        <div>
+            <h1>CBVH Device Check-in</h1>
+            <p class="hint">Registers this phone or computer as yours on the office Wi-Fi.</p>
+        </div>
+    </div>
 
     <div id="loading" class="card">Loading…</div>
 
-    <div id="error" class="card hidden"><p class="err" id="error-text"></p></div>
+    <div id="error" class="card hidden"><p class="err" id="error-text" style="margin:0"></p></div>
 
     {{-- First time: Telegram name auto-saved; ask for true name, username, and optional department --}}
     <div id="register" class="card hidden">
         <strong>First time? Tell us who you are.</strong>
-        <div style="margin:10px 0 4px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:.9rem">
+        <div class="tg-box">
             <span class="hint">Telegram name (auto-saved):</span> <strong id="tg-display-name">-</strong>
         </div>
         <label for="real_name">Your true name (as at work)</label>
@@ -34,13 +131,16 @@
     {{-- Registered: one tap per device --}}
     <div id="home" class="hidden">
         <div class="card">
-            <div>Hello, <strong id="me-name"></strong> <span class="hint" id="me-dept"></span></div>
+            <div class="hello-row">
+                <div>Hello, <span class="hello-name" id="me-name"></span></div>
+                <span class="hint" id="me-dept"></span>
+            </div>
             <button id="btn-checkin">Register this device</button>
             <p id="result" class="hidden"></p>
         </div>
 
         <div class="card">
-            <strong>My devices</strong>
+            <div class="card-title">My devices</div>
             <div id="devices"></div>
         </div>
 
@@ -69,10 +169,29 @@
     const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
     let state = null;
 
+    function applySafeArea() {
+        if (!tg) return;
+        const safeTop = Number(tg.safeAreaInset?.top || 0);
+        const contentTop = Number(tg.contentSafeAreaInset?.top || 0);
+        const safeBottom = Number(tg.safeAreaInset?.bottom || 0);
+        let top = safeTop + contentTop;
+        // Fallback when Telegram enters fullscreen before reporting insets (especially iOS).
+        if (tg.isFullscreen && top < 56) {
+            top = safeTop > 0 ? safeTop + 48 : 96;
+        }
+        document.documentElement.style.setProperty('--safe-top', Math.max(12, top) + 'px');
+        document.documentElement.style.setProperty('--safe-bottom', Math.max(24, safeBottom) + 'px');
+    }
+
     if (tg) {
         tg.ready();
         tg.expand();
+        try { tg.disableVerticalSwipes?.(); } catch {}
         try { tg.requestFullscreen?.(); } catch {}
+        applySafeArea();
+        tg.onEvent?.('safeAreaChanged', applySafeArea);
+        tg.onEvent?.('contentSafeAreaChanged', applySafeArea);
+        tg.onEvent?.('fullscreenChanged', applySafeArea);
     }
 
     if (!tg || !tg.initData) {
@@ -100,12 +219,18 @@
 
     function renderHome(person) {
         $('me-name').textContent = person.real_name;
-        $('me-dept').textContent = person.department ? '· ' + person.department : '';
+        $('me-dept').textContent = person.department || '';
         if ($('pair-url')) $('pair-url').textContent = location.origin + '/pair';
         $('devices').innerHTML = person.devices.length ? person.devices.map(d => `
             <div class="device">
-                <div><strong>${esc(d.label)}</strong><br><span class="hint">${d.ssid ? esc(d.ssid) + ' · ' : ''}${d.last_seen ? new Date(d.last_seen).toLocaleString() : ''}</span></div>
-                <div style="text-align:right" class="mono">${d.mac ? esc(d.mac) : '<span class="warn">MAC pending</span>'}<br><span class="hint">${esc(d.ip)}</span></div>
+                <div>
+                    <strong>${esc(d.label)}</strong>
+                    <div class="hint">${d.ssid ? esc(d.ssid) + ' · ' : ''}${d.last_seen ? new Date(d.last_seen).toLocaleString() : ''}</div>
+                </div>
+                <div style="text-align:right">
+                    <span class="mono device-mac">${d.mac ? esc(d.mac) : '<span class="warn">MAC pending</span>'}</span>
+                    <div class="hint mono" style="margin-top:3px;font-size:.78rem">${esc(d.ip)}</div>
+                </div>
             </div>`).join('') : '<p class="hint">No devices yet.</p>';
         show('register', false); show('home');
     }
