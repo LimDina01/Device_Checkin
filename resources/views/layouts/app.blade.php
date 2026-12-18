@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <title>@yield('title', 'CBVH Device Check-in')</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/cbvh-logo.png') }}">
     <style>
         :root {
             --bg: var(--tg-theme-bg-color, #ffffff);

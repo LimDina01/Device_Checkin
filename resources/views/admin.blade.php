@@ -58,15 +58,21 @@
         gap: 14px;
     }
     .adm-logo {
-        width: 44px;
-        height: 44px;
+        width: 56px;
+        height: 56px;
         border-radius: 12px;
-        background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
-        color: #fff;
+        background: #ffffff;
+        border: 1px solid var(--adm-border);
+        padding: 4px;
         display: grid;
         place-items: center;
-        box-shadow: 0 6px 16px rgba(37,99,235,.28);
+        box-shadow: var(--adm-shadow);
         flex-shrink: 0;
+    }
+    .adm-logo img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
     }
     .adm-title {
         font-size: 1.45rem;
@@ -583,10 +589,8 @@
     {{-- Top Header --}}
     <header class="adm-header">
         <div class="adm-brand">
-            <div class="adm-logo" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>
-                </svg>
+            <div class="adm-logo">
+                <img src="{{ asset('images/cbvh-logo.png') }}" alt="CBVH">
             </div>
             <div>
                 <h1 class="adm-title">CBVH Device Check-in</h1>
@@ -616,6 +620,10 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 Export CSV
             </a>
+            <form method="POST" action="{{ route('admin.logout') }}" style="margin:0">
+                @csrf
+                <button type="submit" class="a-btn a-btn-ghost" title="Sign out ({{ auth()->user()?->email }})">Sign out</button>
+            </form>
         </div>
     </header>
 

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Device;
 use App\Models\PairingCode;
 use App\Models\Person;
+use App\Models\User;
 use App\Support\TelegramInitData;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -67,6 +68,7 @@ class PairingAndAdminTest extends TestCase
 
     public function test_admin_lists_and_searches_devices_and_exports_csv(): void
     {
+        $this->actingAs(User::factory()->create());
         $p = $this->person();
         Device::create(['person_id' => $p->id, 'mac' => 'f0:18:98:11:22:33', 'last_ip' => '192.168.10.25', 'label' => 'iPhone', 'last_seen_at' => now()]);
         $q = Person::create(['telegram_id' => 2002, 'real_name' => 'Chan Vanna']);
@@ -91,6 +93,7 @@ class PairingAndAdminTest extends TestCase
 
     public function test_admin_can_toggle_meraki_sync_mode_and_sync_now(): void
     {
+        $this->actingAs(User::factory()->create());
         $this->assertTrue(\App\Services\MacLookup\MerakiLookup::autoSyncEnabled());
 
         $this->post('/admin/sync-mode', ['mode' => 'manual'])
@@ -120,6 +123,7 @@ class PairingAndAdminTest extends TestCase
 
     public function test_admin_can_edit_delete_filter_and_paginate_devices(): void
     {
+        $this->actingAs(User::factory()->create());
         $p = $this->person();
         $d1 = Device::create([
             'person_id' => $p->id,
@@ -165,5 +169,27 @@ class PairingAndAdminTest extends TestCase
         // Delete device
         $this->delete("/admin/devices/{$d2->id}")->assertRedirect()->assertSessionHas('status');
         $this->assertDatabaseMissing('devices', ['id' => $d2->id]);
+    }
+
+    public function test_admin_requires_login_and_can_sign_in_and_out(): void
+    {
+        $this->get('/admin')->assertRedirect('/admin/login');
+        $this->get('/admin/login')->assertOk()->assertSee('cbvh-logo.png');
+
+        $user = User::factory()->create([
+            'email' => 'it@cbvh66.com',
+            'password' => 'secret123',
+        ]);
+
+        $this->post('/admin/login', ['email' => 'it@cbvh66.com', 'password' => 'wrong-pass'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->post('/admin/login', ['email' => 'it@cbvh66.com', 'password' => 'secret123'])
+            ->assertRedirect('/admin');
+        $this->assertAuthenticatedAs($user);
+
+        $this->post('/admin/logout')->assertRedirect('/admin/login');
+        $this->assertGuest();
     }
 }

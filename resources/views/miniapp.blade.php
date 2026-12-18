@@ -22,14 +22,20 @@
             margin-bottom: 14px;
         }
         .mini-badge {
-            width: 40px;
-            height: 40px;
+            width: 48px;
+            height: 48px;
             border-radius: 12px;
-            background: var(--btn);
-            color: var(--btn-text);
+            background: #ffffff;
+            border: 1px solid rgba(128, 128, 128, .2);
+            padding: 4px;
             display: grid;
             place-items: center;
             flex-shrink: 0;
+        }
+        .mini-badge img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
         }
         .mini-head h1 {
             font-size: 1.25rem;
@@ -99,10 +105,8 @@
 @endpush
 @section('content')
     <div class="mini-head">
-        <div class="mini-badge" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>
-            </svg>
+        <div class="mini-badge">
+            <img src="{{ asset('images/cbvh-logo.png') }}" alt="CBVH">
         </div>
         <div>
             <h1>CBVH Device Check-in</h1>

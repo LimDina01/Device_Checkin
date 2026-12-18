@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminAuthController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\PairController;
 use Illuminate\Support\Facades\Route;
@@ -10,10 +11,16 @@ Route::middleware('office')->group(function () {
     Route::get('/pair', [PairController::class, 'show'])->name('pair');
     Route::post('/pair', [PairController::class, 'store'])->middleware('throttle:10,1');
 
-    Route::get('/admin', [AdminController::class, 'index'])->name('admin');
-    Route::get('/admin/export', [AdminController::class, 'export'])->name('admin.export');
-    Route::post('/admin/sync-mode', [AdminController::class, 'setSyncMode'])->name('admin.sync-mode');
-    Route::post('/admin/sync-now', [AdminController::class, 'syncNow'])->name('admin.sync-now')->middleware('throttle:10,1');
-    Route::patch('/admin/devices/{device}', [AdminController::class, 'updateDevice'])->name('admin.devices.update');
-    Route::delete('/admin/devices/{device}', [AdminController::class, 'destroyDevice'])->name('admin.devices.destroy');
+    Route::get('/admin/login', [AdminAuthController::class, 'showLogin'])->name('login');
+    Route::post('/admin/login', [AdminAuthController::class, 'login'])->name('admin.login.post')->middleware('throttle:10,1');
+    Route::post('/admin/logout', [AdminAuthController::class, 'logout'])->name('admin.logout');
+
+    Route::middleware('auth')->group(function () {
+        Route::get('/admin', [AdminController::class, 'index'])->name('admin');
+        Route::get('/admin/export', [AdminController::class, 'export'])->name('admin.export');
+        Route::post('/admin/sync-mode', [AdminController::class, 'setSyncMode'])->name('admin.sync-mode');
+        Route::post('/admin/sync-now', [AdminController::class, 'syncNow'])->name('admin.sync-now')->middleware('throttle:10,1');
+        Route::patch('/admin/devices/{device}', [AdminController::class, 'updateDevice'])->name('admin.devices.update');
+        Route::delete('/admin/devices/{device}', [AdminController::class, 'destroyDevice'])->name('admin.devices.destroy');
+    });
 });
