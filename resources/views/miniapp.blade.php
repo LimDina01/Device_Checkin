@@ -18,8 +18,41 @@
         .mini-head {
             display: flex;
             align-items: center;
-            gap: 12px;
+            justify-content: space-between;
+            gap: 10px;
             margin-bottom: 14px;
+        }
+        .mini-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+        .lang-switch {
+            display: inline-flex;
+            background: var(--card);
+            border: 1px solid rgba(128, 128, 128, .2);
+            border-radius: 10px;
+            padding: 3px;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+        .lang-btn {
+            width: auto;
+            margin: 0;
+            padding: 6px 10px;
+            font-size: .78rem;
+            font-weight: 600;
+            border-radius: 7px;
+            background: transparent;
+            color: var(--hint);
+            border: 0;
+            cursor: pointer;
+            line-height: 1.2;
+        }
+        .lang-btn.active {
+            background: var(--btn);
+            color: var(--btn-text);
         }
         .mini-badge {
             width: 48px;
@@ -109,12 +142,18 @@
 @endpush
 @section('content')
     <div class="mini-head">
-        <div class="mini-badge">
-            <img src="{{ asset('images/cbvh-logo.png') }}" alt="CBVH">
+        <div class="mini-brand">
+            <div class="mini-badge">
+                <img src="{{ asset('images/cbvh-logo.png') }}" alt="CBVH">
+            </div>
+            <div>
+                <h1 id="t-title">CBVH Device Check-in</h1>
+                <p class="hint" id="t-subtitle">Registers this phone or computer as yours on the office Wi-Fi.</p>
+            </div>
         </div>
-        <div>
-            <h1>CBVH Device Check-in</h1>
-            <p class="hint">Registers this phone or computer as yours on the office Wi-Fi.</p>
+        <div class="lang-switch" role="group" aria-label="Language">
+            <button type="button" class="lang-btn" id="lang-en" data-lang="en">EN</button>
+            <button type="button" class="lang-btn" id="lang-km" data-lang="km">ខ្មែរ</button>
         </div>
     </div>
 
@@ -124,12 +163,12 @@
 
     {{-- First time: Telegram name auto-saved; ask for true name and optional department --}}
     <div id="register" class="card hidden">
-        <strong>First time? Tell us who you are.</strong>
-        <label for="tg_display_name">Telegram name</label>
+        <strong id="t-reg-title">First time? Tell us who you are.</strong>
+        <label for="tg_display_name" id="t-lbl-tg">Telegram name</label>
         <input id="tg_display_name" readonly>
-        <label for="real_name">True name</label>
+        <label for="real_name" id="t-lbl-name">True name</label>
         <input id="real_name" maxlength="100" autocomplete="name" placeholder="e.g. Sok Dara" required>
-        <label for="department">Department (optional)</label>
+        <label for="department" id="t-lbl-dept">Department (optional)</label>
         <input id="department" maxlength="100" placeholder="e.g. IT">
         <button id="btn-register">Save and register this device</button>
     </div>
@@ -138,7 +177,7 @@
     <div id="home" class="hidden">
         <div class="card">
             <div class="hello-row">
-                <div>Hello, <span class="hello-name" id="me-name"></span></div>
+                <div><span id="t-hello">Hello,</span> <span class="hello-name" id="me-name"></span></div>
                 <span class="hint" id="me-dept"></span>
             </div>
             <button id="btn-checkin">Register this device</button>
@@ -146,18 +185,18 @@
         </div>
 
         <div class="card">
-            <div class="card-title">My devices</div>
+            <div class="card-title" id="t-my-devices">My devices</div>
             <div id="devices"></div>
         </div>
 
         @if (config('checkin.allow_pairing_code'))
         <div class="card">
-            <strong>Device without Telegram?</strong>
-            <p class="hint">For a laptop or tablet without Telegram: get a code here, then on that device open <span class="mono" id="pair-url"></span> and type the code.</p>
+            <strong id="t-pair-title">Device without Telegram?</strong>
+            <p class="hint" id="t-pair-hint">For a laptop or tablet without Telegram: get a code here, then on that device open <span class="mono" id="pair-url"></span> and type the code.</p>
             <button class="secondary" id="btn-code">Get a code</button>
             <div id="code-box" class="hidden">
                 <div class="code mono" id="code"></div>
-                <p class="hint" style="text-align:center">Valid for <span id="code-min"></span> minutes, one device only.</p>
+                <p class="hint" style="text-align:center"><span id="t-code-valid">Valid for</span> <span id="code-min"></span> <span id="t-code-min">minutes, one device only.</span></p>
             </div>
         </div>
         @endif
@@ -174,6 +213,95 @@
     const $ = (id) => document.getElementById(id);
     const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
     let state = null;
+    let lastDevice = null;
+
+    const I18N = {
+        en: {
+            title: 'CBVH Device Check-in',
+            subtitle: 'Registers this phone or computer as yours on the office Wi-Fi.',
+            loading: 'Loading…',
+            regTitle: 'First time? Tell us who you are.',
+            lblTg: 'Telegram name',
+            lblName: 'True name',
+            phName: 'e.g. Sok Dara',
+            lblDept: 'Department (optional)',
+            phDept: 'e.g. IT',
+            btnRegister: 'Save and register this device',
+            btnSave: 'Save',
+            hello: 'Hello,',
+            btnCheckin: 'Register this device',
+            myDevices: 'My devices',
+            noDevices: 'No devices yet.',
+            macPending: 'MAC pending',
+            pairTitle: 'Device without Telegram?',
+            getCode: 'Get a code',
+            codeValid: 'Valid for',
+            codeMin: 'minutes, one device only.',
+            btnEdit: 'Change my name / department',
+            openFromTg: 'Please open this page from the CBVH Check-in bot in Telegram. To add a computer without Telegram, use the code page: ',
+            doneMac: (label, mac) => `Done. This ${label} (${mac}) is saved as yours.`,
+            donePending: (ip) => `Saved with IP ${ip}. The Wi-Fi system hasn't reported the MAC yet; it will be filled in automatically within a few minutes.`,
+        },
+        km: {
+            title: 'ការចុះឈ្មោះឧបករណ៍ CBVH',
+            subtitle: 'ចុះឈ្មោះទូរស័ព្ទ ឬកុំព្យូទ័រនេះជារបស់អ្នកនៅលើ Wi-Fi ការិយាល័យ។',
+            loading: 'កំពុងផ្ទុក…',
+            regTitle: 'ប្រើលើកដំបូង? សូមបញ្ចូលព័ត៌មានរបស់អ្នក។',
+            lblTg: 'ឈ្មោះ Telegram',
+            lblName: 'ឈ្មោះពិត (នៅកន្លែងធ្វើការ)',
+            phName: 'ឧ. សុខ តារា',
+            lblDept: 'ផ្នែក (ស្រេចចិត្ត)',
+            phDept: 'ឧ. IT',
+            btnRegister: 'រក្សាទុក និងចុះឈ្មោះឧបករណ៍នេះ',
+            btnSave: 'រក្សាទុក',
+            hello: 'សួស្តី,',
+            btnCheckin: 'ចុះឈ្មោះឧបករណ៍នេះ',
+            myDevices: 'ឧបករណ៍របស់ខ្ញុំ',
+            noDevices: 'មិនទាន់មានឧបករណ៍នៅឡើយទេ។',
+            macPending: 'កំពុងរង់ចាំ MAC',
+            pairTitle: 'ឧបករណ៍គ្មាន Telegram?',
+            getCode: 'យកលេខកូដ',
+            codeValid: 'មានសុពលភាព',
+            codeMin: 'នាទី សម្រាប់ឧបករណ៍មួយប៉ុណ្ណោះ។',
+            btnEdit: 'កែឈ្មោះ / ផ្នែករបស់ខ្ញុំ',
+            openFromTg: 'សូមបើកទំព័រនេះពីបូត CBVH Check-in ក្នុង Telegram។ សម្រាប់កុំព្យូទ័រគ្មាន Telegram សូមប្រើទំព័រកូដ៖ ',
+            doneMac: (label, mac) => `រួចរាល់! ${label} (${mac}) ត្រូវបានរក្សាទុកជារបស់អ្នក។`,
+            donePending: (ip) => `បានរក្សាទុកជាមួយ IP ${ip}។ ប្រព័ន្ធ Wi-Fi មិនទាន់រាយការណ៍ MAC នៅឡើយទេ វានឹងត្រូវបំពេញដោយស្វ័យប្រវត្តិក្នុងរយៈពេលប៉ុន្មាននាទីទៀត។`,
+        },
+    };
+
+    let lang = localStorage.getItem('cbvh_lang') === 'km' ? 'km' : 'en';
+    const t = (key) => I18N[lang][key];
+
+    function applyLang() {
+        document.documentElement.lang = lang;
+        $('lang-en').classList.toggle('active', lang === 'en');
+        $('lang-km').classList.toggle('active', lang === 'km');
+        $('t-title').textContent = t('title');
+        $('t-subtitle').textContent = t('subtitle');
+        $('loading').textContent = t('loading');
+        $('t-reg-title').textContent = t('regTitle');
+        $('t-lbl-tg').textContent = t('lblTg');
+        $('t-lbl-name').textContent = t('lblName');
+        $('real_name').placeholder = t('phName');
+        $('t-lbl-dept').textContent = t('lblDept');
+        $('department').placeholder = t('phDept');
+        $('btn-register').textContent = state ? t('btnSave') : t('btnRegister');
+        $('t-hello').textContent = t('hello');
+        $('btn-checkin').textContent = t('btnCheckin');
+        $('t-my-devices').textContent = t('myDevices');
+        if ($('t-pair-title')) $('t-pair-title').textContent = t('pairTitle');
+        if ($('btn-code')) $('btn-code').textContent = t('getCode');
+        if ($('t-code-valid')) $('t-code-valid').textContent = t('codeValid');
+        if ($('t-code-min')) $('t-code-min').textContent = t('codeMin');
+        if ($('btn-edit')) $('btn-edit').textContent = t('btnEdit');
+        if (state) renderHome(state);
+        if (lastDevice) showResult(lastDevice, true);
+    }
+
+    $('lang-en').onclick = () => { lang = 'en'; localStorage.setItem('cbvh_lang', 'en'); applyLang(); };
+    $('lang-km').onclick = () => { lang = 'km'; localStorage.setItem('cbvh_lang', 'km'); applyLang(); };
+    applyLang();
 
     function applySafeArea() {
         if (!tg) return;
@@ -202,7 +330,7 @@
 
     if (!tg || !tg.initData) {
         show('loading', false);
-        return fail('Please open this page from the CBVH Check-in bot in Telegram. To add a computer without Telegram, use the code page: ' + location.origin + '/pair');
+        return fail(t('openFromTg') + location.origin + '/pair');
     }
 
     async function api(path, body = {}) {
@@ -234,21 +362,20 @@
                     <div class="hint">${d.ssid ? esc(d.ssid) + ' · ' : ''}${d.last_seen ? new Date(d.last_seen).toLocaleString() : ''}</div>
                 </div>
                 <div style="text-align:right">
-                    <span class="mono device-mac">${d.mac ? esc(d.mac) : '<span class="warn">MAC pending</span>'}</span>
+                    <span class="mono device-mac">${d.mac ? esc(d.mac) : `<span class="warn">${esc(t('macPending'))}</span>`}</span>
                     <div class="hint mono" style="margin-top:3px;font-size:.78rem">${esc(d.ip)}</div>
                 </div>
-            </div>`).join('') : '<p class="hint">No devices yet.</p>';
+            </div>`).join('') : `<p class="hint">${esc(t('noDevices'))}</p>`;
         show('register', false); show('home');
     }
 
-    function showResult(device) {
+    function showResult(device, silent = false) {
+        lastDevice = device;
         const r = $('result');
         r.className = device.mac ? 'ok' : 'warn';
-        r.textContent = device.mac
-            ? `Done. This ${device.label} (${device.mac}) is saved as yours.`
-            : `Saved with IP ${device.ip}. The Wi-Fi system hasn't reported the MAC yet; it will be filled in automatically within a few minutes.`;
+        r.textContent = device.mac ? t('doneMac')(device.label, device.mac) : t('donePending')(device.ip);
         show('result');
-        tg.HapticFeedback?.notificationOccurred(device.mac ? 'success' : 'warning');
+        if (!silent) tg.HapticFeedback?.notificationOccurred(device.mac ? 'success' : 'warning');
     }
 
     async function busy(btn, fn) {

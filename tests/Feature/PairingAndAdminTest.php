@@ -87,8 +87,9 @@ class PairingAndAdminTest extends TestCase
     {
         $this->get('/')->assertOk()
             ->assertSee('telegram-web-app.js', false)
-            ->assertDontSee('Get a code')
-            ->assertDontSee('Change my name / department');
+            ->assertSee('lang-km')
+            ->assertDontSee('id="btn-code"', false)
+            ->assertDontSee('id="btn-edit"', false);
     }
 
     public function test_admin_can_toggle_meraki_sync_mode_and_sync_now(): void
