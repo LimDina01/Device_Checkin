@@ -17,6 +17,10 @@ return [
     // Pairing codes for devices without Telegram (laptops etc.).
     'pairing_code_ttl_minutes' => (int) env('PAIRING_CODE_TTL_MINUTES', 15),
 
+    // Keep the Mini App simple by default: hide "Get a code" and "Change my name/department" unless enabled.
+    'allow_pairing_code' => filter_var(env('MINIAPP_ALLOW_PAIRING', false), FILTER_VALIDATE_BOOL),
+    'allow_profile_edit' => filter_var(env('MINIAPP_ALLOW_EDIT', false), FILTER_VALIDATE_BOOL),
+
     // Order in which MAC lookup sources are tried.
     'lookup_drivers' => array_values(array_filter(array_map('trim', explode(',', (string) env('MAC_LOOKUP_DRIVERS', 'meraki,ruijie'))))),
 

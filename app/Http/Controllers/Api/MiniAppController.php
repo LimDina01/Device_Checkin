@@ -10,6 +10,7 @@ use App\Services\DeviceRegistrar;
 use App\Support\TelegramInitData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class MiniAppController extends Controller
 {
@@ -33,20 +34,33 @@ class MiniAppController extends Controller
         ]);
     }
 
-    /** First time: save real name (+ department) and this device. Also used to edit the name later. */
+    /** First time: save Telegram name (auto), true name, username, and department + this device. */
     public function register(Request $request): JsonResponse
     {
         $tgUser = $this->telegramUser($request);
+        $existing = Person::where('telegram_id', $tgUser['id'])->first();
+        if ($existing && ! config('checkin.allow_profile_edit')) {
+            abort(403, 'Changing your name or department is disabled. Ask IT if you need an update.');
+        }
+
         $data = $request->validate([
             'real_name' => ['required', 'string', 'min:2', 'max:100'],
+            'username' => ['nullable', 'string', 'max:100'],
             'department' => ['nullable', 'string', 'max:100'],
             'platform' => ['nullable', 'string', 'max:30'],
         ]);
 
+        $username = ltrim(trim((string) ($data['username'] ?? $tgUser['username'] ?? '')), '@');
+        if ($username === '') {
+            throw ValidationException::withMessages([
+                'username' => ['Please enter your username.'],
+            ]);
+        }
+
         $person = Person::updateOrCreate(
             ['telegram_id' => $tgUser['id']],
             [
-                'telegram_username' => $tgUser['username'] ?? null,
+                'telegram_username' => $username,
                 'telegram_first_name' => $tgUser['first_name'] ?? null,
                 'telegram_last_name' => $tgUser['last_name'] ?? null,
                 'real_name' => trim($data['real_name']),
@@ -69,7 +83,6 @@ class MiniAppController extends Controller
         }
 
         $person->fill([
-            'telegram_username' => $tgUser['username'] ?? $person->telegram_username,
             'telegram_first_name' => $tgUser['first_name'] ?? $person->telegram_first_name,
             'telegram_last_name' => $tgUser['last_name'] ?? $person->telegram_last_name,
         ])->save();
@@ -83,6 +96,8 @@ class MiniAppController extends Controller
     /** A short code for adding a device that has no Telegram (e.g. a laptop). */
     public function pairingCode(Request $request): JsonResponse
     {
+        abort_unless(config('checkin.allow_pairing_code'), 403, 'Pairing codes are disabled.');
+
         $tgUser = $this->telegramUser($request);
         $person = Person::where('telegram_id', $tgUser['id'])->firstOrFail();
 

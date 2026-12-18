@@ -60,7 +60,13 @@
             <tr>
                 <td>{{ $d->person?->real_name }}</td>
                 <td>{{ $d->person?->department }}</td>
-                <td>{{ $d->person?->telegram_username ? '@'.$d->person->telegram_username : '' }}</td>
+                <td>
+                    {{ $d->person?->telegram_username ? '@'.$d->person->telegram_username : '' }}
+                    @php $tgName = trim(($d->person?->telegram_first_name ?? '').' '.($d->person?->telegram_last_name ?? '')); @endphp
+                    @if ($tgName !== '')
+                        <br><span class="hint">{{ $tgName }}</span>
+                    @endif
+                </td>
                 <td>{{ $d->label ?? '-' }}<br><span class="hint">{{ $d->manufacturer }} {{ $d->os }}</span></td>
                 <td class="mono">{!! $d->mac ? e($d->mac) : '<span class="warn">pending</span>' !!}</td>
                 <td class="mono">{{ $d->last_ip }}</td>

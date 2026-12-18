@@ -22,13 +22,20 @@ class PairingAndAdminTest extends TestCase
     public function test_pairing_code_adds_a_device_without_telegram(): void
     {
         $this->person();
+        $init = TelegramInitData::sign(['id' => 1001, 'first_name' => 'Sok'], config('checkin.telegram_bot_token'));
+
+        // Disabled by default unless explicitly allowed.
+        $this->withServerVariables(['REMOTE_ADDR' => '192.168.10.25'])
+            ->postJson('/api/pairing-code', ['initData' => $init])
+            ->assertForbidden();
+
+        config(['checkin.allow_pairing_code' => true]);
         Http::fake([
             'https://api.meraki.com/api/v1/networks/N_HQ/clients?*' => Http::response([['id' => 'k', 'mac' => '00:11:22:33:44:55', 'ip' => '192.168.20.5']]),
             'https://api.meraki.com/api/v1/networks/N_HQ/clients/*/policy' => Http::response(['devicePolicy' => 'Normal']),
             'https://api.meraki.com/api/v1/networks/N_HQ/clients/provision' => Http::response([], 201),
         ]);
 
-        $init = TelegramInitData::sign(['id' => 1001, 'first_name' => 'Sok'], config('checkin.telegram_bot_token'));
         $code = $this->withServerVariables(['REMOTE_ADDR' => '192.168.10.25'])
             ->postJson('/api/pairing-code', ['initData' => $init])->assertOk()->json('code');
         $this->assertSame(6, strlen($code));
@@ -76,7 +83,10 @@ class PairingAndAdminTest extends TestCase
 
     public function test_mini_app_page_loads(): void
     {
-        $this->get('/')->assertOk()->assertSee('telegram-web-app.js', false);
+        $this->get('/')->assertOk()
+            ->assertSee('telegram-web-app.js', false)
+            ->assertDontSee('Get a code')
+            ->assertDontSee('Change my name / department');
     }
 
     public function test_admin_can_toggle_meraki_sync_mode_and_sync_now(): void

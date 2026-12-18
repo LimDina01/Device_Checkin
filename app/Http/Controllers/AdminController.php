@@ -71,12 +71,14 @@ class AdminController extends Controller
         return response()->streamDownload(function () {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // so Excel reads Khmer/UTF-8 correctly
-            fputcsv($out, ['Name', 'Department', 'Telegram', 'Device', 'MAC', 'Last IP', 'SSID', 'AP', 'Source', 'Named in Meraki', 'First seen', 'Last seen']);
+            fputcsv($out, ['Name', 'Department', 'Telegram', 'Telegram Name', 'Device', 'MAC', 'Last IP', 'SSID', 'AP', 'Source', 'Named in Meraki', 'First seen', 'Last seen']);
             Device::with('person')->orderByDesc('last_seen_at')->chunk(500, function ($rows) use ($out) {
                 foreach ($rows as $d) {
+                    $tgName = trim(($d->person?->telegram_first_name ?? '').' '.($d->person?->telegram_last_name ?? ''));
                     fputcsv($out, [
                         $d->person?->real_name, $d->person?->department,
                         $d->person?->telegram_username ? '@'.$d->person->telegram_username : '',
+                        $tgName,
                         $d->label, $d->mac ?? 'pending', $d->last_ip, $d->ssid, $d->ap_name, $d->lookup_source,
                         $d->named_in_controller_at ? 'yes' : ($d->naming_note ?? ''),
                         $d->first_seen_at, $d->last_seen_at,

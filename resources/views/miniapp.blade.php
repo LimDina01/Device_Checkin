@@ -10,13 +10,18 @@
 
     <div id="error" class="card hidden"><p class="err" id="error-text"></p></div>
 
-    {{-- First time: ask for real name --}}
+    {{-- First time: Telegram name auto-saved; ask for true name, username, and optional department --}}
     <div id="register" class="card hidden">
         <strong>First time? Tell us who you are.</strong>
-        <label for="real_name">Your full name (as at work)</label>
-        <input id="real_name" maxlength="100" autocomplete="name">
+        <div style="margin:10px 0 4px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:.9rem">
+            <span class="hint">Telegram name (auto-saved):</span> <strong id="tg-display-name">-</strong>
+        </div>
+        <label for="real_name">Your true name (as at work)</label>
+        <input id="real_name" maxlength="100" autocomplete="name" placeholder="e.g. Sok Dara" required>
+        <label for="username">Username</label>
+        <input id="username" maxlength="100" autocomplete="username" placeholder="e.g. sokdara" required>
         <label for="department">Department (optional)</label>
-        <input id="department" maxlength="100">
+        <input id="department" maxlength="100" placeholder="e.g. IT">
         <button id="btn-register">Save and register this device</button>
     </div>
 
@@ -33,6 +38,7 @@
             <div id="devices"></div>
         </div>
 
+        @if (config('checkin.allow_pairing_code'))
         <div class="card">
             <strong>Device without Telegram?</strong>
             <p class="hint">For a laptop or tablet without Telegram: get a code here, then on that device open <span class="mono" id="pair-url"></span> and type the code.</p>
@@ -42,8 +48,11 @@
                 <p class="hint" style="text-align:center">Valid for <span id="code-min"></span> minutes, one device only.</p>
             </div>
         </div>
+        @endif
 
+        @if (config('checkin.allow_profile_edit'))
         <button class="secondary" id="btn-edit">Change my name / department</button>
+        @endif
     </div>
 @endsection
 @push('scripts')
@@ -82,7 +91,7 @@
     function renderHome(person) {
         $('me-name').textContent = person.real_name;
         $('me-dept').textContent = person.department ? '· ' + person.department : '';
-        $('pair-url').textContent = location.origin + '/pair';
+        if ($('pair-url')) $('pair-url').textContent = location.origin + '/pair';
         $('devices').innerHTML = person.devices.length ? person.devices.map(d => `
             <div class="device">
                 <div><strong>${esc(d.label)}</strong><br><span class="hint">${d.ssid ? esc(d.ssid) + ' · ' : ''}${d.last_seen ? new Date(d.last_seen).toLocaleString() : ''}</span></div>
@@ -107,7 +116,11 @@
     }
 
     $('btn-register').onclick = (e) => busy(e.target, async () => {
-        const data = await api('register', { real_name: $('real_name').value, department: $('department').value });
+        const data = await api('register', {
+            real_name: $('real_name').value,
+            username: $('username').value,
+            department: $('department').value,
+        });
         state = data.person; renderHome(state); showResult(data.device);
     });
 
@@ -116,22 +129,27 @@
         state = data.person; renderHome(state); showResult(data.device);
     });
 
-    $('btn-code').onclick = (e) => busy(e.target, async () => {
-        const data = await api('pairing-code');
-        $('code').textContent = data.code; $('code-min').textContent = data.minutes; show('code-box');
-    });
+    if ($('btn-code')) {
+        $('btn-code').onclick = (e) => busy(e.target, async () => {
+            const data = await api('pairing-code');
+            $('code').textContent = data.code; $('code-min').textContent = data.minutes; show('code-box');
+        });
+    }
 
-    $('btn-edit').onclick = () => {
-        $('real_name').value = state?.real_name || ''; $('department').value = state?.department || '';
-        $('btn-register').textContent = 'Save'; show('home', false); show('register');
-    };
+    if ($('btn-edit')) {
+        $('btn-edit').onclick = () => {
+            $('real_name').value = state?.real_name || ''; $('department').value = state?.department || '';
+            $('btn-register').textContent = 'Save'; show('home', false); show('register');
+        };
+    }
 
     api('session').then((data) => {
         show('loading', false);
+        const t = data.telegram || {};
+        $('tg-display-name').textContent = [t.first_name, t.last_name].filter(Boolean).join(' ') || '-';
         if (data.registered) { state = data.person; renderHome(state); }
         else {
-            const t = data.telegram || {};
-            $('real_name').value = [t.first_name, t.last_name].filter(Boolean).join(' ');
+            $('username').value = t.username || '';
             show('register');
         }
     }).catch((e) => { show('loading', false); fail(e.message); });
