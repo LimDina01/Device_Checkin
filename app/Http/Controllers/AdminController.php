@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\NameDeviceInMeraki;
+use App\Models\Checkin;
 use App\Models\Device;
 use App\Models\MerakiClient;
+use App\Models\PairingCode;
 use App\Models\Person;
 use App\Services\MacLookup\MerakiLookup;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 
 /** Device list. Open to anyone on the office network for now (agreed 2026-12-18). */
 class AdminController extends Controller
@@ -125,6 +128,21 @@ class AdminController extends Controller
         $person->delete();
 
         return back()->with('status', "Reset {$name} ({$count} device(s) removed). They will see the first-time registration screen next time they open the bot.");
+    }
+
+    public function clearAll()
+    {
+        $devices = Device::count();
+        $people = Person::count();
+
+        DB::transaction(function () {
+            Checkin::query()->delete();
+            PairingCode::query()->delete();
+            Device::query()->delete();
+            Person::query()->delete();
+        });
+
+        return redirect()->route('admin')->with('status', "Cleared all registrations ({$people} people, {$devices} devices).");
     }
 
     public function setSyncMode(Request $request)

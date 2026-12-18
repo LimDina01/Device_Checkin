@@ -207,4 +207,25 @@ class PairingAndAdminTest extends TestCase
         $this->assertDatabaseMissing('devices', ['id' => $d1->id]);
         $this->assertDatabaseMissing('devices', ['id' => $d2->id]);
     }
+
+    public function test_admin_can_clear_all_registrations_without_touching_users_or_cache(): void
+    {
+        $admin = User::factory()->create();
+        $this->actingAs($admin);
+
+        $p = $this->person();
+        Device::create(['person_id' => $p->id, 'mac' => 'aa:bb:cc:dd:ee:01', 'last_ip' => '192.168.10.25', 'last_seen_at' => now()]);
+        \App\Models\Checkin::create(['person_id' => $p->id, 'ip' => '192.168.10.25', 'via' => 'telegram']);
+        PairingCode::create(['person_id' => $p->id, 'code' => 'CLR123', 'expires_at' => now()->addHour()]);
+        \App\Models\MerakiClient::create(['network_id' => 'N_HQ', 'mac' => 'aa:bb:cc:dd:ee:01', 'ip' => '192.168.10.25', 'synced_at' => now()]);
+
+        $this->delete('/admin/clear-all')->assertRedirect('/admin')->assertSessionHas('status');
+
+        $this->assertSame(0, Person::count());
+        $this->assertSame(0, Device::count());
+        $this->assertSame(0, \App\Models\Checkin::count());
+        $this->assertSame(0, PairingCode::count());
+        $this->assertSame(1, User::count());
+        $this->assertSame(1, \App\Models\MerakiClient::count());
+    }
 }
