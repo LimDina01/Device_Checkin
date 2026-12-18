@@ -9,6 +9,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -48,6 +49,23 @@ class MerakiLookup implements MacLookup
     public function enabled(): bool
     {
         return ! empty($this->config['api_key']) && ! empty($this->config['network_ids']);
+    }
+
+    public static function autoSyncEnabled(): bool
+    {
+        return (bool) Cache::get('meraki.auto_sync', config('checkin.meraki.auto_sync', true));
+    }
+
+    public static function setAutoSync(bool $enabled): void
+    {
+        Cache::forever('meraki.auto_sync', $enabled);
+    }
+
+    public static function lastSyncedAt(): ?Carbon
+    {
+        $ts = MerakiClient::max('synced_at');
+
+        return $ts ? Carbon::parse($ts) : null;
     }
 
     public function lookup(string $ip): ?LookupResult

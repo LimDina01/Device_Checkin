@@ -29,6 +29,8 @@ return [
         'timespan' => (int) env('MERAKI_TIMESPAN', 3600),
         // meraki:sync-clients copies clients seen in the last N seconds (runs every minute).
         'sync_timespan' => (int) env('MERAKI_SYNC_TIMESPAN', 300),
+        // Whether the 1-minute scheduled sync runs automatically (can also be toggled in /admin).
+        'auto_sync' => filter_var(env('MERAKI_AUTO_SYNC', true), FILTER_VALIDATE_BOOL),
         // A check-in trusts the local copy if it was synced within N seconds; otherwise it asks Meraki live.
         'cache_max_age' => (int) env('MERAKI_CACHE_MAX_AGE', 180),
         // Write "Owner name (@username)" as the client name in Meraki.

@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Device;
+use App\Models\MerakiClient;
+use App\Services\MacLookup\MerakiLookup;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 
 /** Device list. Open to anyone on the office network for now (agreed 2026-12-18). */
 class AdminController extends Controller
@@ -28,7 +31,37 @@ class AdminController extends Controller
             ->paginate(50)
             ->withQueryString();
 
-        return view('admin', ['devices' => $devices, 'q' => $q]);
+        return view('admin', [
+            'devices' => $devices,
+            'q' => $q,
+            'autoSync' => MerakiLookup::autoSyncEnabled(),
+            'cachedClientsCount' => MerakiClient::count(),
+            'lastSyncedAt' => MerakiLookup::lastSyncedAt(),
+        ]);
+    }
+
+    public function setSyncMode(Request $request)
+    {
+        $data = $request->validate(['mode' => ['required', 'in:auto,manual']]);
+        $auto = $data['mode'] === 'auto';
+        MerakiLookup::setAutoSync($auto);
+
+        return redirect()->route('admin')->with(
+            'status',
+            $auto ? 'Meraki sync switched to Auto (every 1 minute).' : 'Meraki sync switched to Manual.'
+        );
+    }
+
+    public function syncNow()
+    {
+        $exitCode = Artisan::call('meraki:sync-clients');
+        $output = trim(Artisan::output());
+
+        if ($exitCode !== 0) {
+            return redirect()->route('admin')->with('error', 'Meraki sync finished with errors: '.$output);
+        }
+
+        return redirect()->route('admin')->with('status', 'Meraki sync complete. '.($output ?: ''));
     }
 
     public function export(Request $request)

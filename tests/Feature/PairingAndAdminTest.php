@@ -78,4 +78,33 @@ class PairingAndAdminTest extends TestCase
     {
         $this->get('/')->assertOk()->assertSee('telegram-web-app.js', false);
     }
+
+    public function test_admin_can_toggle_meraki_sync_mode_and_sync_now(): void
+    {
+        $this->assertTrue(\App\Services\MacLookup\MerakiLookup::autoSyncEnabled());
+
+        $this->post('/admin/sync-mode', ['mode' => 'manual'])
+            ->assertRedirect('/admin')
+            ->assertSessionHas('status');
+
+        $this->assertFalse(\App\Services\MacLookup\MerakiLookup::autoSyncEnabled());
+        $this->get('/admin')->assertOk()->assertSee('Manual')->assertSee('Switch to Auto');
+
+        Http::fake([
+            'https://api.meraki.com/api/v1/networks/N_HQ/clients?*' => Http::response([
+                ['id' => 'c1', 'mac' => 'aa:bb:cc:dd:ee:ff', 'ip' => '192.168.10.50', 'ssid' => 'CBVH-Staff', 'lastSeen' => 1800000000],
+            ]),
+        ]);
+
+        $this->post('/admin/sync-now')
+            ->assertRedirect('/admin')
+            ->assertSessionHas('status');
+
+        $this->assertSame(1, \App\Models\MerakiClient::count());
+
+        $this->post('/admin/sync-mode', ['mode' => 'auto'])
+            ->assertRedirect('/admin');
+
+        $this->assertTrue(\App\Services\MacLookup\MerakiLookup::autoSyncEnabled());
+    }
 }

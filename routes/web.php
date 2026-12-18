@@ -12,4 +12,6 @@ Route::middleware('office')->group(function () {
 
     Route::get('/admin', [AdminController::class, 'index'])->name('admin');
     Route::get('/admin/export', [AdminController::class, 'export'])->name('admin.export');
+    Route::post('/admin/sync-mode', [AdminController::class, 'setSyncMode'])->name('admin.sync-mode');
+    Route::post('/admin/sync-now', [AdminController::class, 'syncNow'])->name('admin.sync-now')->middleware('throttle:10,1');
 });
