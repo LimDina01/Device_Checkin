@@ -67,7 +67,7 @@ class MerakiLookup implements MacLookup
             // The ip filter is a partial match (192.168.1.1 also matches .10), so keep exact matches only.
             $match = collect($response->json() ?? [])
                 ->filter(fn ($c) => is_array($c) && ($c['ip'] ?? null) === $ip && ! empty($c['mac']))
-                ->sortByDesc(fn ($c) => (int) ($c['lastSeen'] ?? 0))
+                ->sortByDesc(fn ($c) => self::timestamp($c['lastSeen'] ?? null))
                 ->first();
 
             if ($match) {
@@ -130,6 +130,16 @@ class MerakiLookup implements MacLookup
 
             return 'failed: '.class_basename($e);
         }
+    }
+
+    /** Meraki gives lastSeen as an ISO date ("2026-12-18T02:55:11Z"); older APIs used epoch seconds. */
+    private static function timestamp(mixed $value): int
+    {
+        if (is_numeric($value)) {
+            return (int) $value;
+        }
+
+        return is_string($value) ? (int) strtotime($value) : 0;
     }
 
     private function http(): PendingRequest

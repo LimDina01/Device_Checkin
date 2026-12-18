@@ -25,6 +25,18 @@ class MerakiLookupCommandTest extends TestCase
         Http::assertNotSent(fn (Request $r) => $r->method() !== 'GET');
     }
 
+    public function test_newest_client_wins_when_ip_was_reused_with_iso_dates(): void
+    {
+        Http::fake(['*/networks/N_HQ/clients*' => Http::response([
+            ['ip' => '172.16.230.39', 'mac' => 'ea:8e:9e:fd:67:b8', 'lastSeen' => '2026-10-14T02:29:08Z'],
+            ['ip' => '172.16.230.39', 'mac' => 'e0:e2:58:cd:bd:88', 'lastSeen' => '2026-12-18T02:55:11Z'],
+        ])]);
+
+        $this->artisan('meraki:lookup', ['ip' => '172.16.230.39'])
+            ->expectsOutputToContain('E0-E2-58-CD-BD-88')
+            ->assertSuccessful();
+    }
+
     public function test_not_found_fails(): void
     {
         Http::fake(['*' => Http::response([])]);
