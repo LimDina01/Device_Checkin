@@ -186,7 +186,8 @@ class RegistrationTest extends TestCase
     public function test_outside_office_network_is_blocked(): void
     {
         $this->fromIp('8.8.8.8')->postJson('/api/register', ['initData' => $this->initData(), 'real_name' => 'Sok Dara'])
-            ->assertStatus(403)->assertJsonPath('error', 'not_office_network');
+            ->assertStatus(403)->assertJsonPath('error', 'not_office_network')
+            ->assertJson(fn ($json) => $json->where('message', fn ($m) => str_contains($m, '8.8.8.8'))->etc());
         $this->fromIp('8.8.8.8')->get('/')->assertStatus(403)->assertSee('office Wi-Fi');
     }
 

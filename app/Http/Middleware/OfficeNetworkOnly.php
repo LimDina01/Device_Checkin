@@ -19,7 +19,7 @@ class OfficeNetworkOnly
 
         if ($ip === '' || ! IpUtils::checkIp($ip, $cidrs)) {
             if ($request->expectsJson() || $request->is('api/*')) {
-                return response()->json(['error' => 'not_office_network', 'message' => self::MESSAGE, 'ip' => $ip], 403);
+                return response()->json(['error' => 'not_office_network', 'message' => self::MESSAGE.' (Your address: '.$ip.')', 'ip' => $ip], 403);
             }
 
             return response()->view('not-office', ['ip' => $ip], 403);
