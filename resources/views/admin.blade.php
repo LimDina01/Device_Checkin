@@ -830,6 +830,8 @@
                                 class="a-btn a-btn-ghost a-btn-sm btn-edit-row"
                                 data-update-url="{{ route('admin.devices.update', $d) }}"
                                 data-delete-url="{{ route('admin.devices.destroy', $d) }}"
+                                data-reset-url="{{ $p ? route('admin.people.reset', $p) : '' }}"
+                                data-device-count="{{ $p?->devices()->count() ?? 0 }}"
                                 data-real-name="{{ $p?->real_name ?? '' }}"
                                 data-department="{{ $p?->department ?? '' }}"
                                 data-username="{{ $p?->telegram_username ?? '' }}"
@@ -939,7 +941,10 @@
                     </label>
                 </div>
                 <div class="modal-foot">
-                    <button type="button" class="a-btn a-btn-danger a-btn-sm" id="btn-delete-device">Remove device</button>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        <button type="button" class="a-btn a-btn-danger a-btn-sm" id="btn-delete-device">Remove device</button>
+                        <button type="button" class="a-btn a-btn-danger a-btn-sm" id="btn-reset-person" title="Clears this Telegram user and all their devices so they register from scratch">Reset user</button>
+                    </div>
                     <div style="display:flex;gap:8px">
                         <button type="button" class="a-btn a-btn-ghost" id="modal-cancel">Cancel</button>
                         <button type="submit" class="a-btn a-btn-primary">Save changes</button>
@@ -947,6 +952,10 @@
                 </div>
             </form>
             <form method="POST" id="delete-form" style="display:none">
+                @csrf
+                @method('DELETE')
+            </form>
+            <form method="POST" id="reset-form" style="display:none">
                 @csrf
                 @method('DELETE')
             </form>
@@ -962,6 +971,7 @@
     const modal = document.getElementById('edit-modal');
     const editForm = document.getElementById('edit-form');
     const deleteForm = document.getElementById('delete-form');
+    const resetForm = document.getElementById('reset-form');
     const toast = document.getElementById('toast');
     let toastTimer = null;
 
@@ -975,6 +985,11 @@
     function openModal(btn) {
         editForm.action = btn.dataset.updateUrl;
         deleteForm.action = btn.dataset.deleteUrl;
+        resetForm.action = btn.dataset.resetUrl || '';
+        const resetBtn = document.getElementById('btn-reset-person');
+        resetBtn.style.display = btn.dataset.resetUrl ? 'inline-flex' : 'none';
+        resetBtn.dataset.realName = btn.dataset.realName || 'this user';
+        resetBtn.dataset.deviceCount = btn.dataset.deviceCount || '0';
         document.getElementById('m-real-name').value = btn.dataset.realName || '';
         document.getElementById('m-department').value = btn.dataset.department || '';
         document.getElementById('m-username').value = btn.dataset.username || '';
@@ -1011,8 +1026,16 @@
 
     document.getElementById('btn-delete-device').addEventListener('click', () => {
         const mac = document.getElementById('m-mac').textContent;
-        if (confirm(`Remove device ${mac} from the registry?`)) {
+        if (confirm(`Remove only this device (${mac})? The user stays registered.`)) {
             deleteForm.submit();
+        }
+    });
+
+    document.getElementById('btn-reset-person').addEventListener('click', (e) => {
+        const name = e.currentTarget.dataset.realName;
+        const count = e.currentTarget.dataset.deviceCount;
+        if (confirm(`Reset ${name} to first-time login? This removes ALL ${count} device(s) under their Telegram account.`)) {
+            resetForm.submit();
         }
     });
 

@@ -22,5 +22,6 @@ Route::middleware('office')->group(function () {
         Route::post('/admin/sync-now', [AdminController::class, 'syncNow'])->name('admin.sync-now')->middleware('throttle:10,1');
         Route::patch('/admin/devices/{device}', [AdminController::class, 'updateDevice'])->name('admin.devices.update');
         Route::delete('/admin/devices/{device}', [AdminController::class, 'destroyDevice'])->name('admin.devices.destroy');
+        Route::delete('/admin/people/{person}', [AdminController::class, 'resetPerson'])->name('admin.people.reset');
     });
 });

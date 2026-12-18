@@ -192,4 +192,18 @@ class PairingAndAdminTest extends TestCase
         $this->post('/admin/logout')->assertRedirect('/admin/login');
         $this->assertGuest();
     }
+
+    public function test_admin_can_reset_person_to_first_time_login(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $p = $this->person();
+        $d1 = Device::create(['person_id' => $p->id, 'mac' => 'aa:bb:cc:dd:ee:01', 'last_ip' => '192.168.10.25', 'last_seen_at' => now()]);
+        $d2 = Device::create(['person_id' => $p->id, 'mac' => 'aa:bb:cc:dd:ee:02', 'last_ip' => '192.168.10.26', 'last_seen_at' => now()]);
+
+        $this->delete("/admin/people/{$p->id}")->assertRedirect()->assertSessionHas('status');
+
+        $this->assertDatabaseMissing('people', ['id' => $p->id]);
+        $this->assertDatabaseMissing('devices', ['id' => $d1->id]);
+        $this->assertDatabaseMissing('devices', ['id' => $d2->id]);
+    }
 }

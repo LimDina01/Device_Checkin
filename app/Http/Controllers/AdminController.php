@@ -118,6 +118,15 @@ class AdminController extends Controller
         return back()->with('status', "Removed device {$mac} ({$name}).");
     }
 
+    public function resetPerson(Person $person)
+    {
+        $name = $person->real_name;
+        $count = $person->devices()->count();
+        $person->delete();
+
+        return back()->with('status', "Reset {$name} ({$count} device(s) removed). They will see the first-time registration screen next time they open the bot.");
+    }
+
     public function setSyncMode(Request $request)
     {
         $data = $request->validate(['mode' => ['required', 'in:auto,manual']]);
