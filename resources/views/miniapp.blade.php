@@ -174,10 +174,10 @@
         const safeTop = Number(tg.safeAreaInset?.top || 0);
         const contentTop = Number(tg.contentSafeAreaInset?.top || 0);
         const safeBottom = Number(tg.safeAreaInset?.bottom || 0);
+        const isMobile = tg.platform === 'ios' || tg.platform === 'android';
         let top = safeTop + contentTop;
-        // Fallback when Telegram enters fullscreen before reporting insets (especially iOS).
-        if (tg.isFullscreen && top < 56) {
-            top = safeTop > 0 ? safeTop + 48 : 96;
+        if (isMobile || tg.isFullscreen) {
+            top = Math.max(top, 104);
         }
         document.documentElement.style.setProperty('--safe-top', Math.max(12, top) + 'px');
         document.documentElement.style.setProperty('--safe-bottom', Math.max(24, safeBottom) + 'px');
