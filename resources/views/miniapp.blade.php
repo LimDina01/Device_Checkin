@@ -161,11 +161,9 @@
 
     <div id="error" class="card hidden"><p class="err" id="error-text" style="margin:0"></p></div>
 
-    {{-- First time: Telegram name auto-saved; ask for true name and optional department --}}
+    {{-- First time: Telegram name auto-saved in background; ask for true name and optional department --}}
     <div id="register" class="card hidden">
         <strong id="t-reg-title">First time? Tell us who you are.</strong>
-        <label for="tg_display_name" id="t-lbl-tg">Telegram name</label>
-        <input id="tg_display_name" readonly>
         <label for="real_name" id="t-lbl-name">True name</label>
         <input id="real_name" maxlength="100" autocomplete="name" placeholder="e.g. Sok Dara" required>
         <label for="department" id="t-lbl-dept">Department (optional)</label>
@@ -281,7 +279,6 @@
         $('t-subtitle').textContent = t('subtitle');
         $('loading').textContent = t('loading');
         $('t-reg-title').textContent = t('regTitle');
-        $('t-lbl-tg').textContent = t('lblTg');
         $('t-lbl-name').textContent = t('lblName');
         $('real_name').placeholder = t('phName');
         $('t-lbl-dept').textContent = t('lblDept');
@@ -412,10 +409,6 @@
 
     api('session').then((data) => {
         show('loading', false);
-        const t = data.telegram || {};
-        const fullName = [t.first_name, t.last_name].filter(Boolean).join(' ');
-        const handle = t.username ? '@' + t.username : '';
-        $('tg_display_name').value = [fullName, handle ? `(${handle})` : ''].filter(Boolean).join(' ') || '-';
         if (data.registered) { state = data.person; renderHome(state); }
         else {
             show('register');
