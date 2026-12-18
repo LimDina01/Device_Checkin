@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\NameDeviceInMeraki;
 use App\Models\Checkin;
 use App\Models\Device;
 use App\Models\Person;
@@ -115,21 +116,19 @@ class DeviceRegistrar
         ]);
     }
 
+    /** Queue the name write (throttled job) instead of calling the controller during the check-in. */
     private function nameInController(Device $device, Person $person): void
     {
-        if (! $device->mac || ! $device->lookup_source) {
+        if (! $device->mac || ! $device->lookup_source || ! $this->lookup->source($device->lookup_source)) {
             return;
         }
-        $source = $this->lookup->source($device->lookup_source);
-        $note = $source?->nameClient($device, $person);
-        if ($note === null) {
-            return;
-        }
-        $device->naming_note = $note;
-        if (str_starts_with($note, 'named')) {
-            $device->named_in_controller_at = now();
-        }
+        $device->naming_note = 'queued';
         $device->save();
+
+        NameDeviceInMeraki::dispatch($device->id);
+
+        // With the sync queue (tests, quick local runs) the job has already run: show its result.
+        $device->refresh();
     }
 
     public static function label(?string $platform, ?string $userAgent): ?string

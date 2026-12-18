@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Services\MacLookup\ChainLookup;
 use App\Services\MacLookup\MerakiLookup;
 use App\Services\MacLookup\RuijieLookup;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -30,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        //
+        // Meraki allows ~10 calls/s per organization; naming uses 2 calls per device, so stay well under.
+        RateLimiter::for('meraki-writes', fn () => Limit::perSecond(2));
     }
 }

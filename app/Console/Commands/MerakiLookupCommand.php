@@ -33,7 +33,8 @@ class MerakiLookupCommand extends Command
             return self::FAILURE;
         }
 
-        $result = $meraki->lookup($ip);
+        // Always ask Meraki live (not the local copy) and store nothing: this is a pure diagnostic.
+        $result = $meraki->lookupLive($ip, store: false);
 
         if (! $result) {
             $timespan = (int) ($config['timespan'] ?? 3600);

@@ -27,6 +27,10 @@ return [
         'network_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('MERAKI_NETWORK_IDS', ''))))),
         // How far back (seconds) to look for the client in Meraki.
         'timespan' => (int) env('MERAKI_TIMESPAN', 3600),
+        // meraki:sync-clients copies clients seen in the last N seconds (runs every minute).
+        'sync_timespan' => (int) env('MERAKI_SYNC_TIMESPAN', 300),
+        // A check-in trusts the local copy if it was synced within N seconds; otherwise it asks Meraki live.
+        'cache_max_age' => (int) env('MERAKI_CACHE_MAX_AGE', 180),
         // Write "Owner name (@username)" as the client name in Meraki.
         'write_names' => filter_var(env('MERAKI_WRITE_NAMES', true), FILTER_VALIDATE_BOOL),
         'timeout' => (int) env('MERAKI_TIMEOUT', 8),

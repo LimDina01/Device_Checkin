@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Services\MacLookup\MerakiLookup;
+use Illuminate\Console\Command;
+use Throwable;
+
+/**
+ * Copies Meraki's recent client list (IP -> MAC) into meraki_clients.
+ * Runs every minute: a few API calls per minute no matter how many people check in.
+ */
+class SyncMerakiClients extends Command
+{
+    protected $signature = 'meraki:sync-clients';
+
+    protected $description = 'Copy recent Meraki clients (IP -> MAC) into the local table.';
+
+    public function handle(): int
+    {
+        $config = (array) config('checkin.meraki');
+        $meraki = new MerakiLookup($config);
+
+        if (! $meraki->enabled()) {
+            $this->warn('Meraki is not configured (MERAKI_API_KEY / MERAKI_NETWORK_IDS); nothing to sync.');
+
+            return self::SUCCESS;
+        }
+
+        $failed = false;
+        foreach ($config['network_ids'] as $networkId) {
+            try {
+                $count = $meraki->syncNetwork($networkId);
+                $this->line("{$networkId}: {$count} clients");
+            } catch (Throwable $e) {
+                $failed = true;
+                $this->error("{$networkId}: failed ({$e->getMessage()})");
+            }
+        }
+
+        $pruned = MerakiLookup::pruneOld();
+        $this->line("Removed {$pruned} rows not seen for a day.");
+
+        return $failed ? self::FAILURE : self::SUCCESS;
+    }
+}
