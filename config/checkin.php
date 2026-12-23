@@ -52,6 +52,6 @@ return [
     'guest_ssids' => array_values(array_filter(array_map('trim', explode(',', (string) env('GUEST_SSIDS', 'CBVH-Guest'))))),
     'guest_session_gap_minutes' => (int) env('GUEST_SESSION_GAP_MINUTES', 10),
     'guest_suspect_consecutive_days' => (int) env('GUEST_SUSPECT_CONSECUTIVE_DAYS', 6),
-    'guest_suspect_daily_connections' => (int) env('GUEST_SUSPECT_DAILY_CONNECTIONS', 5),
+    'guest_suspect_daily_connections' => (int) env('GUEST_SUSPECT_DAILY_CONNECTIONS', 6),
     'guest_suspect_3d_minutes' => (int) env('GUEST_SUSPECT_3D_MINUTES', 540),
 ];

@@ -137,7 +137,7 @@ class GuestMonitor
         $windowStartUtc = $now->copy()->subDays(14);
 
         $consecutiveThreshold = max(2, (int) config('checkin.guest_suspect_consecutive_days', 6));
-        $frequencyThreshold = max(2, (int) config('checkin.guest_suspect_daily_connections', 5));
+        $frequencyThreshold = max(2, (int) config('checkin.guest_suspect_daily_connections', 6));
         $duration3dThreshold = max(60, (int) config('checkin.guest_suspect_3d_minutes', 540));
 
         $sessions = GuestSession::where('last_seen_at', '>=', $windowStartUtc)

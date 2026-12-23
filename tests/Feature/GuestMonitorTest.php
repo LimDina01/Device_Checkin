@@ -59,9 +59,9 @@ class GuestMonitorTest extends TestCase
         $this->actingAs(User::factory()->create());
         $now = now();
 
-        // Suspect 1: > 9 hours within 3 days (10h total) + 5 connections today -> matches multiple reasons
-        for ($i = 0; $i < 5; $i++) {
-            $start = $now->copy()->subMinutes(600 - ($i * 120));
+        // Suspect 1: > 9 hours within 3 days (10h total) + 6 connections today -> matches multiple reasons
+        for ($i = 0; $i < 6; $i++) {
+            $start = $now->copy()->subMinutes(600 - ($i * 100));
             GuestSession::create([
                 'mac' => '11:22:33:44:55:01',
                 'network_id' => 'N_HQ',
@@ -71,8 +71,8 @@ class GuestMonitorTest extends TestCase
                 'manufacturer' => 'Apple',
                 'os' => 'iOS',
                 'started_at' => $start,
-                'last_seen_at' => $start->copy()->addMinutes(115),
-                'ended_at' => $i === 4 ? null : $start->copy()->addMinutes(115),
+                'last_seen_at' => $start->copy()->addMinutes(95),
+                'ended_at' => $i === 5 ? null : $start->copy()->addMinutes(95),
             ]);
         }
 
@@ -106,7 +106,7 @@ class GuestMonitorTest extends TestCase
         $this->get('/admin/guest?filter=suspect')
             ->assertOk()
             ->assertSee('11:22:33:44:55:01')
-            ->assertSee('Connection Frequency (5x today)')
+            ->assertSee('Connection Frequency (6x today)')
             ->assertSee('Usage Duration')
             ->assertSee('11:22:33:44:55:03')
             ->assertSee('Consecutive Days (6d)')
