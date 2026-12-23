@@ -91,6 +91,15 @@ class GuestMonitorTest extends TestCase
             ->assertSee('Suspected Staff')
             ->assertDontSee('11:22:33:44:55:02');
 
+        // ASC / DESC sorting by today_minutes
+        $this->get('/admin/guest?sort=today_minutes&dir=asc')
+            ->assertOk()
+            ->assertSeeInOrder(['11:22:33:44:55:02', '11:22:33:44:55:01']);
+
+        $this->get('/admin/guest?sort=today_minutes&dir=desc')
+            ->assertOk()
+            ->assertSeeInOrder(['11:22:33:44:55:01', '11:22:33:44:55:02']);
+
         $csv = $this->get('/admin/guest/export?filter=suspect')->assertOk()->streamedContent();
         $this->assertStringContainsString('11:22:33:44:55:01', $csv);
         $this->assertStringContainsString('Suspected Staff', $csv);

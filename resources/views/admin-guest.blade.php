@@ -83,6 +83,9 @@
     .table-wrap { overflow-x: auto; }
     table.adm-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
     table.adm-table thead th { background: #f8fafc; color: var(--adm-muted); font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 11px 14px; border-bottom: 1px solid var(--adm-border); white-space: nowrap; }
+    .th-sort { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+    .th-sort:hover { color: var(--adm-text); }
+    .th-sort.active { color: var(--adm-accent); }
     table.adm-table tbody td { padding: 13px 14px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
     table.adm-table tbody tr:hover { background: #f8fafc; }
     .sub-line { font-size: .78rem; color: var(--adm-muted); margin-top: 2px; line-height: 1.3; }
@@ -219,6 +222,8 @@
     <section class="panel">
         <form method="GET" action="{{ route('admin.guest') }}" class="toolbar" id="guest-filter-form">
             <input type="hidden" name="filter" value="{{ $filter }}">
+            <input type="hidden" name="sort" value="{{ $sort }}">
+            <input type="hidden" name="dir" value="{{ $dir }}">
 
             <div class="search-box">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -244,16 +249,24 @@
             </div>
         </form>
 
+        @php
+            $sortUrl = function (string $col) use ($q, $filter, $perPage, $sort, $dir) {
+                $nextDir = ($sort === $col && $dir === 'desc') ? 'asc' : 'desc';
+
+                return route('admin.guest', ['q' => $q, 'filter' => $filter, 'per_page' => $perPage, 'sort' => $col, 'dir' => $nextDir]);
+            };
+            $sortArrow = fn (string $col) => $sort === $col ? ($dir === 'asc' ? '▲' : '▼') : '⇅';
+        @endphp
         <div class="table-wrap">
             <table class="adm-table">
                 <thead>
                     <tr>
-                        <th>Status</th>
-                        <th>Assessment</th>
-                        <th>MAC / Device</th>
-                        <th>Last IP / AP</th>
-                        <th>Today's Sessions (Online → Offline)</th>
-                        <th>14-Day History</th>
+                        <th><a class="th-sort {{ $sort === 'online' ? 'active' : '' }}" href="{{ $sortUrl('online') }}">Status <span>{{ $sortArrow('online') }}</span></a></th>
+                        <th><a class="th-sort {{ $sort === 'suspect' ? 'active' : '' }}" href="{{ $sortUrl('suspect') }}">Assessment <span>{{ $sortArrow('suspect') }}</span></a></th>
+                        <th><a class="th-sort {{ $sort === 'mac' ? 'active' : '' }}" href="{{ $sortUrl('mac') }}">MAC / Device <span>{{ $sortArrow('mac') }}</span></a></th>
+                        <th><a class="th-sort {{ $sort === 'ap' ? 'active' : '' }}" href="{{ $sortUrl('ap') }}">Last IP / AP <span>{{ $sortArrow('ap') }}</span></a></th>
+                        <th><a class="th-sort {{ $sort === 'today_minutes' ? 'active' : '' }}" href="{{ $sortUrl('today_minutes') }}">Today's Sessions (Online &rarr; Offline) <span>{{ $sortArrow('today_minutes') }}</span></a></th>
+                        <th><a class="th-sort {{ $sort === 'days_seen' ? 'active' : '' }}" href="{{ $sortUrl('days_seen') }}">14-Day History <span>{{ $sortArrow('days_seen') }}</span></a></th>
                         <th style="text-align:right">Actions</th>
                     </tr>
                 </thead>

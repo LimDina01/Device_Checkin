@@ -24,6 +24,15 @@ class GuestMonitorController extends Controller
             $perPage = 25;
         }
 
+        $sort = (string) $request->query('sort', 'default');
+        if (! in_array($sort, ['default', 'online', 'suspect', 'mac', 'ap', 'today_minutes', 'days_seen', 'last_seen'], true)) {
+            $sort = 'default';
+        }
+        $dir = (string) $request->query('dir', 'desc');
+        if (! in_array($dir, ['asc', 'desc'], true)) {
+            $dir = 'desc';
+        }
+
         $all = $monitor->summarizeAll();
 
         $counts = [
@@ -59,7 +68,34 @@ class GuestMonitorController extends Controller
             }
 
             return true;
-        })->values();
+        });
+
+        if ($sort !== 'default') {
+            $filtered = $filtered->sort(function (array $a, array $b) use ($sort, $dir) {
+                $va = match ($sort) {
+                    'online' => $a['is_online'] ? 1 : 0,
+                    'suspect' => $a['is_suspicious'] ? 2 : ($a['status'] === 'blocked' ? 1 : 0),
+                    'mac' => $a['mac'],
+                    'ap' => strtolower((string) ($a['ap_name'] ?? '')),
+                    'today_minutes' => $a['today_minutes'],
+                    'days_seen' => [$a['days_seen'], $a['total_minutes_14d']],
+                    'last_seen' => $a['last_seen_at']->timestamp,
+                };
+                $vb = match ($sort) {
+                    'online' => $b['is_online'] ? 1 : 0,
+                    'suspect' => $b['is_suspicious'] ? 2 : ($b['status'] === 'blocked' ? 1 : 0),
+                    'mac' => $b['mac'],
+                    'ap' => strtolower((string) ($b['ap_name'] ?? '')),
+                    'today_minutes' => $b['today_minutes'],
+                    'days_seen' => [$b['days_seen'], $b['total_minutes_14d']],
+                    'last_seen' => $b['last_seen_at']->timestamp,
+                };
+
+                return $dir === 'asc' ? ($va <=> $vb) : ($vb <=> $va);
+            });
+        }
+
+        $filtered = $filtered->values();
 
         $page = max(1, (int) $request->query('page', 1));
         $items = new LengthAwarePaginator(
@@ -76,6 +112,8 @@ class GuestMonitorController extends Controller
             'q' => $q,
             'filter' => $filter,
             'perPage' => $perPage,
+            'sort' => $sort,
+            'dir' => $dir,
             'autoSync' => MerakiLookup::autoSyncEnabled(),
             'lastSyncedAt' => MerakiLookup::lastSyncedAt(),
             'dailyThreshold' => (int) config('checkin.guest_suspect_daily_minutes', 180),
