@@ -51,6 +51,6 @@ return [
     // Guest Wi-Fi behavioral monitoring (admin portal only).
     'guest_ssids' => array_values(array_filter(array_map('trim', explode(',', (string) env('GUEST_SSIDS', 'CBVH-Guest'))))),
     'guest_session_gap_minutes' => (int) env('GUEST_SESSION_GAP_MINUTES', 10),
-    'guest_suspect_daily_minutes' => (int) env('GUEST_SUSPECT_DAILY_MINUTES', 180),
+    'guest_suspect_daily_minutes' => (int) env('GUEST_SUSPECT_DAILY_MINUTES', 240),
     'guest_suspect_days' => (int) env('GUEST_SUSPECT_DAYS', 3),
 ];

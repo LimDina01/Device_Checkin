@@ -59,7 +59,7 @@ class GuestMonitorTest extends TestCase
         $this->actingAs(User::factory()->create());
         $now = now();
 
-        // Suspect 1: 4 hours today on CBVH-Guest
+        // Suspect 1: 4+ hours today on CBVH-Guest
         GuestSession::create([
             'mac' => '11:22:33:44:55:01',
             'network_id' => 'N_HQ',
@@ -68,7 +68,7 @@ class GuestMonitorTest extends TestCase
             'ap_name' => 'F2-AP02',
             'manufacturer' => 'Apple',
             'os' => 'iOS',
-            'started_at' => $now->copy()->subMinutes(240),
+            'started_at' => $now->copy()->subMinutes(260),
             'last_seen_at' => $now->copy()->subMinute(),
             'ended_at' => null,
         ]);

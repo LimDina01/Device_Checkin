@@ -135,7 +135,7 @@ class GuestMonitor
         $todayStartUtc = $todayStartLocal->copy()->utc();
         $windowStartUtc = $now->copy()->subDays(14);
 
-        $dailyThreshold = max(30, (int) config('checkin.guest_suspect_daily_minutes', 180));
+        $dailyThreshold = max(30, (int) config('checkin.guest_suspect_daily_minutes', 240));
         $daysThreshold = max(2, (int) config('checkin.guest_suspect_days', 3));
 
         $sessions = GuestSession::where('last_seen_at', '>=', $windowStartUtc)
