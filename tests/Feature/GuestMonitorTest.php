@@ -91,6 +91,11 @@ class GuestMonitorTest extends TestCase
             ->assertSee('Suspected Staff')
             ->assertDontSee('11:22:33:44:55:02');
 
+        $csv = $this->get('/admin/guest/export?filter=suspect')->assertOk()->streamedContent();
+        $this->assertStringContainsString('11:22:33:44:55:01', $csv);
+        $this->assertStringContainsString('Suspected Staff', $csv);
+        $this->assertStringNotContainsString('11:22:33:44:55:02', $csv);
+
         // Mark as trusted vendor -> no longer suspicious
         $this->patch('/admin/guest/11:22:33:44:55:01', [
             'status' => 'trusted',

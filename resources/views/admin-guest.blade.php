@@ -136,6 +136,7 @@
                 @csrf
                 <button type="submit" class="a-btn a-btn-ghost">Sync now</button>
             </form>
+            <a class="a-btn a-btn-primary" href="{{ route('admin.guest.export', ['filter' => $filter, 'q' => $q]) }}">Export Time Log CSV</a>
             <form method="POST" action="{{ route('admin.logout') }}" style="margin:0">
                 @csrf
                 <button type="submit" class="a-btn a-btn-ghost">Sign out</button>
@@ -145,7 +146,13 @@
 
     <nav class="adm-nav" aria-label="Admin sections">
         <a href="{{ route('admin') }}" class="adm-nav-tab">Registered Devices</a>
-        <a href="{{ route('admin.guest') }}" class="adm-nav-tab active">Guest Wi-Fi Monitor</a>
+        <a href="{{ route('admin.guest') }}" class="adm-nav-tab {{ $filter !== 'suspect' ? 'active' : '' }}">Guest Wi-Fi Monitor</a>
+        <a href="{{ route('admin.guest', ['filter' => 'suspect']) }}" class="adm-nav-tab {{ $filter === 'suspect' ? 'active' : '' }}">
+            Suspected Staff
+            @if ($counts['suspect'] > 0)
+                <span class="pill pill-err" style="margin-left:4px;padding:1px 7px">{{ $counts['suspect'] }}</span>
+            @endif
+        </a>
     </nav>
 
     @if (session('status'))

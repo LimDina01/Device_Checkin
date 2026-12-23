@@ -660,6 +660,12 @@
     <nav class="adm-nav" aria-label="Admin sections">
         <a href="{{ route('admin') }}" class="adm-nav-tab active">Registered Devices</a>
         <a href="{{ route('admin.guest') }}" class="adm-nav-tab">Guest Wi-Fi Monitor</a>
+        <a href="{{ route('admin.guest', ['filter' => 'suspect']) }}" class="adm-nav-tab">
+            Suspected Staff
+            @if (($suspectCount ?? 0) > 0)
+                <span class="pill pill-err" style="margin-left:4px;padding:1px 7px">{{ $suspectCount }}</span>
+            @endif
+        </a>
     </nav>
 
     {{-- Alerts --}}

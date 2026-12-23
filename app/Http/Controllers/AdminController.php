@@ -8,6 +8,7 @@ use App\Models\Device;
 use App\Models\MerakiClient;
 use App\Models\PairingCode;
 use App\Models\Person;
+use App\Services\GuestMonitor;
 use App\Services\MacLookup\MerakiLookup;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -67,6 +68,7 @@ class AdminController extends Controller
             'autoSync' => MerakiLookup::autoSyncEnabled(),
             'cachedClientsCount' => MerakiClient::count(),
             'lastSyncedAt' => MerakiLookup::lastSyncedAt(),
+            'suspectCount' => app(GuestMonitor::class)->summarizeAll()->where('is_suspicious', true)->count(),
         ]);
     }
 

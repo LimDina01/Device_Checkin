@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\GuestDevice;
+use App\Models\GuestSession;
 use App\Services\GuestMonitor;
 use App\Services\MacLookup\MerakiLookup;
 use Illuminate\Http\Request;
@@ -122,5 +123,90 @@ class GuestMonitorController extends Controller
         );
 
         return back()->with('status', "Set Meraki policy for {$mac} to {$data['policy']}.");
+    }
+
+    public function export(Request $request, GuestMonitor $monitor)
+    {
+        $q = trim((string) $request->query('q', ''));
+        $filter = (string) $request->query('filter', 'all');
+        $tz = config('checkin.display_timezone', 'Asia/Phnom_Penh');
+
+        $summaries = $monitor->summarizeAll()->keyBy('mac');
+        $allowedMacs = $summaries->filter(function (array $row) use ($q, $filter) {
+            if ($filter === 'suspect' && ! $row['is_suspicious']) {
+                return false;
+            }
+            if ($filter === 'online' && ! $row['is_online']) {
+                return false;
+            }
+            if ($filter === 'trusted' && $row['status'] !== 'trusted') {
+                return false;
+            }
+            if ($filter === 'blocked' && $row['status'] !== 'blocked') {
+                return false;
+            }
+            if ($q !== '') {
+                $needle = mb_strtolower($q);
+                $hay = mb_strtolower(implode(' ', array_filter([
+                    $row['mac'], $row['ip'], $row['ap_name'], $row['ssid'],
+                    $row['manufacturer'], $row['os'], $row['description'], $row['note'],
+                ])));
+
+                return str_contains($hay, $needle);
+            }
+
+            return true;
+        })->keys()->all();
+
+        $filename = 'guest-time-log-'.now()->timezone($tz)->format('Ymd-His').'.csv';
+
+        return response()->streamDownload(function () use ($allowedMacs, $summaries, $tz) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, [
+                'MAC', 'Assessment', 'Suspect Reason', 'Label Status', 'Note',
+                'SSID', 'AP', 'IP', 'Manufacturer', 'OS', 'Hostname',
+                'Started At', 'Ended / Last Seen', 'Duration (min)', 'Duration', 'State',
+            ]);
+
+            if ($allowedMacs !== []) {
+                GuestSession::whereIn('mac', $allowedMacs)
+                    ->where('last_seen_at', '>=', now()->subDays(14))
+                    ->orderByDesc('started_at')
+                    ->chunk(500, function ($rows) use ($out, $summaries, $tz) {
+                        foreach ($rows as $s) {
+                            $meta = $summaries->get($s->mac);
+                            $mins = max(1, (int) $s->started_at->diffInMinutes($s->last_seen_at));
+                            $assessment = match (true) {
+                                ($meta['status'] ?? '') === 'blocked' => 'Blocked',
+                                ($meta['status'] ?? '') === 'trusted' => 'Trusted Guest',
+                                (bool) ($meta['is_suspicious'] ?? false) => 'Suspected Staff',
+                                default => 'Normal',
+                            };
+
+                            fputcsv($out, [
+                                $s->mac,
+                                $assessment,
+                                $meta['suspect_reason'] ?? '',
+                                $meta['status'] ?? 'watch',
+                                $meta['note'] ?? '',
+                                $s->ssid,
+                                $s->ap_name,
+                                $s->ip,
+                                $s->manufacturer,
+                                $s->os,
+                                $s->description,
+                                $s->started_at->copy()->timezone($tz)->format('Y-m-d H:i:s'),
+                                $s->last_seen_at->copy()->timezone($tz)->format('Y-m-d H:i:s'),
+                                $mins,
+                                GuestMonitor::formatDuration($mins),
+                                $s->ended_at === null ? 'Online' : 'Offline',
+                            ]);
+                        }
+                    });
+            }
+
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 }
