@@ -59,19 +59,37 @@ class GuestMonitorTest extends TestCase
         $this->actingAs(User::factory()->create());
         $now = now();
 
-        // Suspect 1: 4+ hours today on CBVH-Guest
-        GuestSession::create([
-            'mac' => '11:22:33:44:55:01',
-            'network_id' => 'N_HQ',
-            'ssid' => 'CBVH-Guest',
-            'ip' => '172.16.250.11',
-            'ap_name' => 'F2-AP02',
-            'manufacturer' => 'Apple',
-            'os' => 'iOS',
-            'started_at' => $now->copy()->subMinutes(260),
-            'last_seen_at' => $now->copy()->subMinute(),
-            'ended_at' => null,
-        ]);
+        // Suspect 1: > 9 hours within 3 days (10h total) + 5 connections today -> matches multiple reasons
+        for ($i = 0; $i < 5; $i++) {
+            $start = $now->copy()->subMinutes(600 - ($i * 120));
+            GuestSession::create([
+                'mac' => '11:22:33:44:55:01',
+                'network_id' => 'N_HQ',
+                'ssid' => 'CBVH-Guest',
+                'ip' => '172.16.250.11',
+                'ap_name' => 'F2-AP02',
+                'manufacturer' => 'Apple',
+                'os' => 'iOS',
+                'started_at' => $start,
+                'last_seen_at' => $start->copy()->addMinutes(115),
+                'ended_at' => $i === 4 ? null : $start->copy()->addMinutes(115),
+            ]);
+        }
+
+        // Suspect 2: 6 consecutive days (even with short 20m sessions)
+        for ($d = 0; $d < 6; $d++) {
+            $dayStart = $now->copy()->subDays($d)->setTime(10, 0);
+            GuestSession::create([
+                'mac' => '11:22:33:44:55:03',
+                'network_id' => 'N_HQ',
+                'ssid' => 'CBVH-Guest',
+                'ip' => '172.16.250.13',
+                'ap_name' => 'F2-AP01',
+                'started_at' => $dayStart,
+                'last_seen_at' => $dayStart->copy()->addMinutes(20),
+                'ended_at' => $dayStart->copy()->addMinutes(20),
+            ]);
+        }
 
         // Normal customer: 45 minutes today
         GuestSession::create([
@@ -88,7 +106,10 @@ class GuestMonitorTest extends TestCase
         $this->get('/admin/guest?filter=suspect')
             ->assertOk()
             ->assertSee('11:22:33:44:55:01')
-            ->assertSee('Suspected Staff')
+            ->assertSee('Connection Frequency (5x today)')
+            ->assertSee('Usage Duration')
+            ->assertSee('11:22:33:44:55:03')
+            ->assertSee('Consecutive Days (6d)')
             ->assertDontSee('11:22:33:44:55:02');
 
         // ASC / DESC sorting by today_minutes
@@ -113,8 +134,8 @@ class GuestMonitorTest extends TestCase
 
         $this->get('/admin/guest?filter=suspect')
             ->assertOk()
-            ->assertSee('Suspicious (0)')
-            ->assertSee('0 devices');
+            ->assertSee('Suspicious (1)')
+            ->assertSee('11:22:33:44:55:03');
 
         Http::fake([
             'https://api.meraki.com/api/v1/networks/N_HQ/clients/provision' => Http::response([], 201),

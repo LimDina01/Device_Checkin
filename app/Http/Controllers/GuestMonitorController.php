@@ -116,8 +116,9 @@ class GuestMonitorController extends Controller
             'dir' => $dir,
             'autoSync' => MerakiLookup::autoSyncEnabled(),
             'lastSyncedAt' => MerakiLookup::lastSyncedAt(),
-            'dailyThreshold' => (int) config('checkin.guest_suspect_daily_minutes', 180),
-            'daysThreshold' => (int) config('checkin.guest_suspect_days', 3),
+            'consecutiveThreshold' => (int) config('checkin.guest_suspect_consecutive_days', 6),
+            'frequencyThreshold' => (int) config('checkin.guest_suspect_daily_connections', 5),
+            'duration3dThreshold' => (int) config('checkin.guest_suspect_3d_minutes', 540),
         ]);
     }
 

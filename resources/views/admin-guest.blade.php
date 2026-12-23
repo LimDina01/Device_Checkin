@@ -239,7 +239,7 @@
                 @endif
             </div>
             <div class="kpi-value">{{ number_format($counts['suspect']) }}</div>
-            <div class="kpi-sub">&ge; {{ \App\Services\GuestMonitor::formatDuration($dailyThreshold) }}/day or &ge; {{ $daysThreshold }} days</div>
+            <div class="kpi-sub">{{ $consecutiveThreshold }}d streak · {{ $frequencyThreshold }}x/day · &gt;{{ \App\Services\GuestMonitor::formatDuration($duration3dThreshold) }} / 3d</div>
         </div>
 
         <div class="kpi-card">
@@ -337,7 +337,11 @@
                                 <span class="pill pill-info">Trusted Guest</span>
                             @elseif ($g['is_suspicious'])
                                 <span class="pill pill-err">Suspected Staff</span>
-                                <div class="sub-line" style="color:#b91c1c;font-weight:600">{{ $g['suspect_reason'] }}</div>
+                                <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">
+                                    @foreach ($g['suspect_reasons'] as $reason)
+                                        <span class="pill pill-warn" style="font-size:.7rem;padding:2px 7px">{{ $reason }}</span>
+                                    @endforeach
+                                </div>
                             @else
                                 <span class="pill pill-slate">Normal</span>
                             @endif

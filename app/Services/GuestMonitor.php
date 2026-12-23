@@ -133,10 +133,12 @@ class GuestMonitor
         $tz = config('checkin.display_timezone', 'Asia/Phnom_Penh');
         $todayStartLocal = $now->copy()->timezone($tz)->startOfDay();
         $todayStartUtc = $todayStartLocal->copy()->utc();
+        $threeDaysStartUtc = $todayStartLocal->copy()->subDays(2)->utc();
         $windowStartUtc = $now->copy()->subDays(14);
 
-        $dailyThreshold = max(30, (int) config('checkin.guest_suspect_daily_minutes', 240));
-        $daysThreshold = max(2, (int) config('checkin.guest_suspect_days', 3));
+        $consecutiveThreshold = max(2, (int) config('checkin.guest_suspect_consecutive_days', 6));
+        $frequencyThreshold = max(2, (int) config('checkin.guest_suspect_daily_connections', 5));
+        $duration3dThreshold = max(60, (int) config('checkin.guest_suspect_3d_minutes', 540));
 
         $sessions = GuestSession::where('last_seen_at', '>=', $windowStartUtc)
             ->orderBy('started_at')
@@ -145,20 +147,29 @@ class GuestMonitor
         $notes = GuestDevice::all()->keyBy('mac');
 
         return $sessions->groupBy('mac')->map(function (Collection $macSessions, string $mac) use (
-            $todayStartUtc, $tz, $dailyThreshold, $daysThreshold, $notes
+            $todayStartUtc, $threeDaysStartUtc, $tz, $consecutiveThreshold, $frequencyThreshold, $duration3dThreshold, $notes
         ) {
             $latest = $macSessions->sortByDesc('last_seen_at')->first();
             $isOnline = $macSessions->contains(fn (GuestSession $s) => $s->ended_at === null);
 
-            $daysSeen = $macSessions
+            $uniqueDates = $macSessions
                 ->map(fn (GuestSession $s) => $s->started_at->copy()->timezone($tz)->toDateString())
                 ->unique()
-                ->count();
+                ->sort()
+                ->values();
+            $daysSeen = $uniqueDates->count();
+            $consecutiveDays = self::maxConsecutiveDays($uniqueDates);
 
             $todayTimeline = [];
             $todayMinutes = 0;
+            $minutes3d = 0;
 
             foreach ($macSessions as $s) {
+                if ($s->last_seen_at->gte($threeDaysStartUtc)) {
+                    $s3Start = $s->started_at->lt($threeDaysStartUtc) ? $threeDaysStartUtc : $s->started_at;
+                    $minutes3d += max(1, (int) $s3Start->diffInMinutes($s->last_seen_at));
+                }
+
                 if ($s->last_seen_at->lt($todayStartUtc)) {
                     continue;
                 }
@@ -176,6 +187,7 @@ class GuestMonitor
                 ];
             }
 
+            $todayConnections = count($todayTimeline);
             $totalMinutes14d = $macSessions->sum(fn (GuestSession $s) => max(1, (int) $s->started_at->diffInMinutes($s->last_seen_at)));
 
             /** @var GuestDevice|null $meta */
@@ -183,11 +195,14 @@ class GuestMonitor
             $status = $meta?->status ?? 'watch';
 
             $reasons = [];
-            if ($todayMinutes >= $dailyThreshold) {
-                $reasons[] = self::formatDuration($todayMinutes).' today';
+            if ($consecutiveDays >= $consecutiveThreshold) {
+                $reasons[] = "Consecutive Days ({$consecutiveDays}d)";
             }
-            if ($daysSeen >= $daysThreshold) {
-                $reasons[] = "{$daysSeen} days seen";
+            if ($todayConnections >= $frequencyThreshold) {
+                $reasons[] = "Connection Frequency ({$todayConnections}x today)";
+            }
+            if ($minutes3d > $duration3dThreshold) {
+                $reasons[] = 'Usage Duration ('.self::formatDuration($minutes3d).' in 3d)';
             }
 
             $isSuspicious = $status !== 'trusted' && $reasons !== [];
@@ -206,6 +221,10 @@ class GuestMonitor
                 'last_seen_at' => $latest->last_seen_at,
                 'today_minutes' => $todayMinutes,
                 'today_duration' => self::formatDuration($todayMinutes),
+                'today_connections' => $todayConnections,
+                'minutes_3d' => $minutes3d,
+                'duration_3d' => self::formatDuration($minutes3d),
+                'consecutive_days' => $consecutiveDays,
                 'total_minutes_14d' => $totalMinutes14d,
                 'total_duration_14d' => self::formatDuration($totalMinutes14d),
                 'days_seen' => $daysSeen,
@@ -213,12 +232,38 @@ class GuestMonitor
                 'status' => $status,
                 'note' => $meta?->note,
                 'is_suspicious' => $isSuspicious,
+                'suspect_reasons' => $reasons,
                 'suspect_reason' => implode(' · ', $reasons),
             ];
         })->sort(function (array $a, array $b) {
-            return [$b['is_suspicious'], $b['is_online'], $b['today_minutes'], $b['last_seen_at']->timestamp]
-                <=> [$a['is_suspicious'], $a['is_online'], $a['today_minutes'], $a['last_seen_at']->timestamp];
+            return [$b['is_suspicious'], count($b['suspect_reasons']), $b['is_online'], $b['minutes_3d'], $b['last_seen_at']->timestamp]
+                <=> [$a['is_suspicious'], count($a['suspect_reasons']), $a['is_online'], $a['minutes_3d'], $a['last_seen_at']->timestamp];
         })->values();
+    }
+
+    /** @param  Collection<int, string>  $sortedDates */
+    public static function maxConsecutiveDays(Collection $sortedDates): int
+    {
+        if ($sortedDates->isEmpty()) {
+            return 0;
+        }
+
+        $max = 1;
+        $run = 1;
+        $prev = null;
+
+        foreach ($sortedDates as $date) {
+            $curr = Carbon::parse($date);
+            if ($prev && $prev->copy()->addDay()->isSameDay($curr)) {
+                $run++;
+                $max = max($max, $run);
+            } elseif ($prev && ! $prev->isSameDay($curr)) {
+                $run = 1;
+            }
+            $prev = $curr;
+        }
+
+        return $max;
     }
 
     public static function formatDuration(int $minutes): string
