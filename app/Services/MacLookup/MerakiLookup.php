@@ -5,6 +5,7 @@ namespace App\Services\MacLookup;
 use App\Models\Device;
 use App\Models\MerakiClient;
 use App\Models\Person;
+use App\Services\GuestMonitor;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
@@ -215,6 +216,8 @@ class MerakiLookup implements MacLookup
             ]);
         }
 
+        app(GuestMonitor::class)->recordFromSync($rows, $now);
+
         return count($rows);
     }
 
@@ -271,6 +274,21 @@ class MerakiLookup implements MacLookup
 
             return 'failed: '.class_basename($e);
         }
+    }
+
+    /** Set a client's Meraki policy directly (e.g. Blocked or Normal). */
+    public function setClientPolicy(string $networkId, string $mac, string $policy): string
+    {
+        if (! $this->enabled()) {
+            return 'failed: Meraki not configured';
+        }
+
+        $response = $this->http()->post("networks/{$networkId}/clients/provision", [
+            'clients' => [['mac' => strtolower($mac)]],
+            'devicePolicy' => $policy,
+        ]);
+
+        return $response->successful() ? 'ok' : 'failed: HTTP '.$response->status();
     }
 
     private static function throwIfRateLimited(Response $response): void

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminAuthController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\GuestMonitorController;
 use App\Http\Controllers\PairController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,5 +25,9 @@ Route::middleware('office')->group(function () {
         Route::delete('/admin/devices/{device}', [AdminController::class, 'destroyDevice'])->name('admin.devices.destroy');
         Route::delete('/admin/people/{person}', [AdminController::class, 'resetPerson'])->name('admin.people.reset');
         Route::delete('/admin/clear-all', [AdminController::class, 'clearAll'])->name('admin.clear-all');
+
+        Route::get('/admin/guest', [GuestMonitorController::class, 'index'])->name('admin.guest');
+        Route::patch('/admin/guest/{mac}', [GuestMonitorController::class, 'update'])->name('admin.guest.update');
+        Route::post('/admin/guest/{mac}/policy', [GuestMonitorController::class, 'setPolicy'])->name('admin.guest.policy');
     });
 });

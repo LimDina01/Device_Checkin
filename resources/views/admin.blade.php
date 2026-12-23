@@ -92,6 +92,29 @@
         align-items: center;
         gap: 10px;
     }
+    .adm-nav {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 18px;
+        border-bottom: 1px solid var(--adm-border);
+        padding-bottom: 10px;
+    }
+    .adm-nav-tab {
+        padding: 8px 14px;
+        border-radius: 10px;
+        font-size: .875rem;
+        font-weight: 600;
+        text-decoration: none;
+        color: var(--adm-muted);
+        border: 1px solid transparent;
+    }
+    .adm-nav-tab:hover { background: #e2e8f0; color: var(--adm-text); }
+    .adm-nav-tab.active {
+        background: var(--adm-surface);
+        color: var(--adm-accent);
+        border-color: var(--adm-border);
+        box-shadow: 0 1px 2px rgba(15,23,42,.05);
+    }
 
     /* Buttons */
     .a-btn {
@@ -633,6 +656,11 @@
             </form>
         </div>
     </header>
+
+    <nav class="adm-nav" aria-label="Admin sections">
+        <a href="{{ route('admin') }}" class="adm-nav-tab active">Registered Devices</a>
+        <a href="{{ route('admin.guest') }}" class="adm-nav-tab">Guest Wi-Fi Monitor</a>
+    </nav>
 
     {{-- Alerts --}}
     @if (session('status'))

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\GuestMonitor;
 use App\Services\MacLookup\MerakiLookup;
 use Illuminate\Console\Command;
 use Throwable;
@@ -39,7 +40,9 @@ class SyncMerakiClients extends Command
         }
 
         $pruned = MerakiLookup::pruneOld();
-        $this->line("Removed {$pruned} rows not seen for a day.");
+        $closed = app(GuestMonitor::class)->closeStaleSessions();
+        app(GuestMonitor::class)->pruneOldSessions();
+        $this->line("Removed {$pruned} rows not seen for a day; closed {$closed} offline guest sessions.");
 
         return $failed ? self::FAILURE : self::SUCCESS;
     }

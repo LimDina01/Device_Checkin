@@ -1,0 +1,117 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\GuestDevice;
+use App\Models\GuestSession;
+use App\Models\User;
+use App\Services\GuestMonitor;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class GuestMonitorTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_sync_records_guest_sessions_and_closes_stale_ones(): void
+    {
+        $now = now();
+        Http::fake([
+            'https://api.meraki.com/api/v1/networks/N_HQ/clients?*' => Http::response([
+                [
+                    'id' => 'g1',
+                    'mac' => 'aa:bb:cc:11:22:33',
+                    'ip' => '172.16.250.10',
+                    'ssid' => 'CBVH-Guest',
+                    'recentDeviceName' => 'GF-AP01',
+                    'manufacturer' => 'Apple',
+                    'os' => 'iOS',
+                    'lastSeen' => $now->timestamp,
+                ],
+                [
+                    'id' => 's1',
+                    'mac' => 'aa:bb:cc:44:55:66',
+                    'ip' => '172.16.220.10',
+                    'ssid' => 'CBVH-Staff',
+                    'recentDeviceName' => 'F2-AP01',
+                    'lastSeen' => $now->timestamp,
+                ],
+            ]),
+        ]);
+
+        $this->artisan('meraki:sync-clients')->assertSuccessful();
+
+        $this->assertSame(1, GuestSession::count());
+        $session = GuestSession::sole();
+        $this->assertSame('aa:bb:cc:11:22:33', $session->mac);
+        $this->assertNull($session->ended_at);
+
+        // Make it stale (> 10 min) and close it.
+        $session->update(['last_seen_at' => now()->subMinutes(15)]);
+        $closed = app(GuestMonitor::class)->closeStaleSessions();
+        $this->assertSame(1, $closed);
+        $this->assertNotNull($session->fresh()->ended_at);
+    }
+
+    public function test_suspicious_detection_labeling_and_meraki_blocking_work(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $now = now();
+
+        // Suspect 1: 4 hours today on CBVH-Guest
+        GuestSession::create([
+            'mac' => '11:22:33:44:55:01',
+            'network_id' => 'N_HQ',
+            'ssid' => 'CBVH-Guest',
+            'ip' => '172.16.250.11',
+            'ap_name' => 'F2-AP02',
+            'manufacturer' => 'Apple',
+            'os' => 'iOS',
+            'started_at' => $now->copy()->subMinutes(240),
+            'last_seen_at' => $now->copy()->subMinute(),
+            'ended_at' => null,
+        ]);
+
+        // Normal customer: 45 minutes today
+        GuestSession::create([
+            'mac' => '11:22:33:44:55:02',
+            'network_id' => 'N_HQ',
+            'ssid' => 'CBVH-Guest',
+            'ip' => '172.16.250.12',
+            'ap_name' => 'GF-AP01',
+            'started_at' => $now->copy()->subMinutes(45),
+            'last_seen_at' => $now->copy()->subMinutes(5),
+            'ended_at' => $now->copy()->subMinutes(5),
+        ]);
+
+        $this->get('/admin/guest?filter=suspect')
+            ->assertOk()
+            ->assertSee('11:22:33:44:55:01')
+            ->assertSee('Suspected Staff')
+            ->assertDontSee('11:22:33:44:55:02');
+
+        // Mark as trusted vendor -> no longer suspicious
+        $this->patch('/admin/guest/11:22:33:44:55:01', [
+            'status' => 'trusted',
+            'note' => 'Regular VIP Vendor',
+        ])->assertRedirect()->assertSessionHas('status');
+
+        $this->get('/admin/guest?filter=suspect')
+            ->assertOk()
+            ->assertSee('Suspicious (0)')
+            ->assertSee('0 devices');
+
+        // Block in Meraki
+        Http::fake([
+            'https://api.meraki.com/api/v1/networks/N_HQ/clients/provision' => Http::response([], 201),
+        ]);
+
+        $this->post('/admin/guest/11:22:33:44:55:01/policy', [
+            'network_id' => 'N_HQ',
+            'policy' => 'Blocked',
+        ])->assertRedirect()->assertSessionHas('status');
+
+        $this->assertSame('blocked', GuestDevice::where('mac', '11:22:33:44:55:01')->value('status'));
+    }
+}
