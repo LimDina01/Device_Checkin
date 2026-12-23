@@ -187,6 +187,7 @@ class GuestMonitorController extends Controller
             if ($allowedMacs !== []) {
                 GuestSession::whereIn('mac', $allowedMacs)
                     ->where('last_seen_at', '>=', now()->subDays(14))
+                    ->orderBy('mac')
                     ->orderByDesc('started_at')
                     ->chunk(500, function ($rows) use ($out, $summaries, $tz) {
                         foreach ($rows as $s) {
