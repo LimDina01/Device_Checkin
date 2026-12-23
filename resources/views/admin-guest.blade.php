@@ -348,30 +348,7 @@
             </table>
         </div>
 
-        <div class="pager">
-            <div>
-                @if ($guests->total() > 0)
-                    Showing <strong>{{ $guests->firstItem() }}–{{ $guests->lastItem() }}</strong> of <strong>{{ number_format($guests->total()) }}</strong> devices
-                @else
-                    0 devices
-                @endif
-            </div>
-            @if ($guests->hasPages())
-                @php
-                    $current = $guests->currentPage();
-                    $last = $guests->lastPage();
-                    $start = max(1, $current - 2);
-                    $end = min($last, $current + 2);
-                @endphp
-                <nav class="pager-links">
-                    <a class="page-btn {{ $guests->onFirstPage() ? 'disabled' : '' }}" href="{{ $guests->previousPageUrl() ?? '#' }}">Prev</a>
-                    @for ($page = $start; $page <= $end; $page++)
-                        <a class="page-btn {{ $page === $current ? 'active' : '' }}" href="{{ $guests->url($page) }}">{{ $page }}</a>
-                    @endfor
-                    <a class="page-btn {{ $guests->hasMorePages() ? '' : 'disabled' }}" href="{{ $guests->nextPageUrl() ?? '#' }}">Next</a>
-                </nav>
-            @endif
-        </div>
+        @include('partials.pager', ['paginator' => $guests, 'label' => 'devices'])
     </section>
 
     <div class="modal-backdrop" id="guest-modal" aria-hidden="true">

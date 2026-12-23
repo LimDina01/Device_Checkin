@@ -897,44 +897,7 @@
             </table>
         </div>
 
-        {{-- Custom Styled Pagination --}}
-        <div class="pager">
-            <div>
-                @if ($devices->total() > 0)
-                    Showing <strong>{{ $devices->firstItem() }}–{{ $devices->lastItem() }}</strong> of <strong>{{ number_format($devices->total()) }}</strong> devices
-                @else
-                    0 devices
-                @endif
-            </div>
-
-            @if ($devices->hasPages())
-                @php
-                    $current = $devices->currentPage();
-                    $last = $devices->lastPage();
-                    $start = max(1, $current - 2);
-                    $end = min($last, $current + 2);
-                @endphp
-                <nav class="pager-links" aria-label="Pagination">
-                    <a class="page-btn {{ $devices->onFirstPage() ? 'disabled' : '' }}" href="{{ $devices->previousPageUrl() ?? '#' }}">Prev</a>
-
-                    @if ($start > 1)
-                        <a class="page-btn" href="{{ $devices->url(1) }}">1</a>
-                        @if ($start > 2) <span class="page-dots">…</span> @endif
-                    @endif
-
-                    @for ($page = $start; $page <= $end; $page++)
-                        <a class="page-btn {{ $page === $current ? 'active' : '' }}" href="{{ $devices->url($page) }}">{{ $page }}</a>
-                    @endfor
-
-                    @if ($end < $last)
-                        @if ($end < $last - 1) <span class="page-dots">…</span> @endif
-                        <a class="page-btn" href="{{ $devices->url($last) }}">{{ $last }}</a>
-                    @endif
-
-                    <a class="page-btn {{ $devices->hasMorePages() ? '' : 'disabled' }}" href="{{ $devices->nextPageUrl() ?? '#' }}">Next</a>
-                </nav>
-            @endif
-        </div>
+        @include('partials.pager', ['paginator' => $devices, 'label' => 'devices'])
     </section>
 
     {{-- Edit Modal --}}
