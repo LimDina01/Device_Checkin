@@ -140,6 +140,29 @@ class GuestMonitorController extends Controller
         return back()->with('status', "Updated Guest device {$mac} ({$data['status']}).");
     }
 
+    public function setPolicy(Request $request, string $mac)
+    {
+        $mac = strtolower(trim($mac));
+        $data = $request->validate([
+            'network_id' => ['required', 'string', 'max:60'],
+            'policy' => ['required', 'in:Blocked,Normal'],
+        ]);
+
+        $meraki = new MerakiLookup((array) config('checkin.meraki'));
+        $result = $meraki->setClientPolicy($data['network_id'], $mac, $data['policy']);
+
+        if ($result !== 'ok') {
+            return back()->with('error', "Meraki policy update for {$mac} failed: {$result}");
+        }
+
+        GuestDevice::updateOrCreate(
+            ['mac' => $mac],
+            ['status' => $data['policy'] === 'Blocked' ? 'blocked' : 'watch'],
+        );
+
+        return back()->with('status', "Set Meraki policy for {$mac} to {$data['policy']}.");
+    }
+
     public function export(Request $request, GuestMonitor $monitor)
     {
         $q = trim((string) $request->query('q', ''));

@@ -116,6 +116,15 @@ class GuestMonitorTest extends TestCase
             ->assertSee('Suspicious (0)')
             ->assertSee('0 devices');
 
-        $this->assertSame('trusted', GuestDevice::where('mac', '11:22:33:44:55:01')->value('status'));
+        Http::fake([
+            'https://api.meraki.com/api/v1/networks/N_HQ/clients/provision' => Http::response([], 201),
+        ]);
+
+        $this->post('/admin/guest/11:22:33:44:55:01/policy', [
+            'network_id' => 'N_HQ',
+            'policy' => 'Blocked',
+        ])->assertRedirect()->assertSessionHas('status');
+
+        $this->assertSame('blocked', GuestDevice::where('mac', '11:22:33:44:55:01')->value('status'));
     }
 }
