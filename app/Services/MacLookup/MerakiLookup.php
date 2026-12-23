@@ -276,21 +276,6 @@ class MerakiLookup implements MacLookup
         }
     }
 
-    /** Set a client's Meraki policy directly (e.g. Blocked or Normal). */
-    public function setClientPolicy(string $networkId, string $mac, string $policy): string
-    {
-        if (! $this->enabled()) {
-            return 'failed: Meraki not configured';
-        }
-
-        $response = $this->http()->post("networks/{$networkId}/clients/provision", [
-            'clients' => [['mac' => strtolower($mac)]],
-            'devicePolicy' => $policy,
-        ]);
-
-        return $response->successful() ? 'ok' : 'failed: HTTP '.$response->status();
-    }
-
     private static function throwIfRateLimited(Response $response): void
     {
         if ($response->status() === 429) {

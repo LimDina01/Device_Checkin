@@ -380,22 +380,6 @@
                                 data-status="{{ $g['status'] }}"
                                 data-note="{{ $g['note'] ?? '' }}"
                             >Label</button>
-
-                            @if ($g['status'] !== 'blocked')
-                                <form method="POST" action="{{ route('admin.guest.policy', $g['mac']) }}" style="display:inline" onsubmit="return confirm('Block {{ $g['mac'] }} on Meraki ({{ $g['ssid'] }})?')">
-                                    @csrf
-                                    <input type="hidden" name="network_id" value="{{ $g['network_id'] }}">
-                                    <input type="hidden" name="policy" value="Blocked">
-                                    <button type="submit" class="a-btn a-btn-danger a-btn-sm">Block</button>
-                                </form>
-                            @else
-                                <form method="POST" action="{{ route('admin.guest.policy', $g['mac']) }}" style="display:inline">
-                                    @csrf
-                                    <input type="hidden" name="network_id" value="{{ $g['network_id'] }}">
-                                    <input type="hidden" name="policy" value="Normal">
-                                    <button type="submit" class="a-btn a-btn-ghost a-btn-sm">Unblock</button>
-                                </form>
-                            @endif
                         </td>
                     </tr>
                 @empty
