@@ -43,12 +43,24 @@ class GuestMonitor
 
         $openSessions = GuestSession::whereIn('mac', array_keys($guestRows))
             ->whereNull('ended_at')
+            ->orderBy('id')
             ->get()
-            ->keyBy('mac');
+            ->groupBy('mac');
 
         foreach ($guestRows as $mac => [$row, $seenAt]) {
+            /** @var Collection<int, GuestSession> $openGroup */
+            $openGroup = $openSessions->get($mac, collect());
             /** @var GuestSession|null $open */
-            $open = $openSessions->get($mac);
+            $open = $openGroup->first();
+
+            // Merge any accidental duplicate open sessions for the same MAC into the first one.
+            if ($openGroup->count() > 1) {
+                $maxLast = $openGroup->max('last_seen_at');
+                $minStart = $openGroup->min('started_at');
+                $open->started_at = $minStart;
+                $open->last_seen_at = $maxLast;
+                GuestSession::whereIn('id', $openGroup->slice(1)->pluck('id'))->delete();
+            }
 
             if ($open) {
                 $effectiveLast = $seenAt->gt($open->last_seen_at) ? $seenAt : $open->last_seen_at;
@@ -61,6 +73,7 @@ class GuestMonitor
                         'manufacturer' => $row['manufacturer'],
                         'os' => $row['os'],
                         'description' => $row['description'],
+                        'started_at' => $open->started_at,
                         'last_seen_at' => $effectiveLast,
                     ]);
 

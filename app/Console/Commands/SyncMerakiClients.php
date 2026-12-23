@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Services\GuestMonitor;
 use App\Services\MacLookup\MerakiLookup;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /**
@@ -19,31 +20,42 @@ class SyncMerakiClients extends Command
 
     public function handle(): int
     {
-        $config = (array) config('checkin.meraki');
-        $meraki = new MerakiLookup($config);
-
-        if (! $meraki->enabled()) {
-            $this->warn('Meraki is not configured (MERAKI_API_KEY / MERAKI_NETWORK_IDS); nothing to sync.');
+        $lock = Cache::lock('meraki-sync-clients', 55);
+        if (! $lock->get()) {
+            $this->line('Sync already running; skipped.');
 
             return self::SUCCESS;
         }
 
-        $failed = false;
-        foreach ($config['network_ids'] as $networkId) {
-            try {
-                $count = $meraki->syncNetwork($networkId);
-                $this->line("{$networkId}: {$count} clients");
-            } catch (Throwable $e) {
-                $failed = true;
-                $this->error("{$networkId}: failed ({$e->getMessage()})");
+        try {
+            $config = (array) config('checkin.meraki');
+            $meraki = new MerakiLookup($config);
+
+            if (! $meraki->enabled()) {
+                $this->warn('Meraki is not configured (MERAKI_API_KEY / MERAKI_NETWORK_IDS); nothing to sync.');
+
+                return self::SUCCESS;
             }
+
+            $failed = false;
+            foreach ($config['network_ids'] as $networkId) {
+                try {
+                    $count = $meraki->syncNetwork($networkId);
+                    $this->line("{$networkId}: {$count} clients");
+                } catch (Throwable $e) {
+                    $failed = true;
+                    $this->error("{$networkId}: failed ({$e->getMessage()})");
+                }
+            }
+
+            $pruned = MerakiLookup::pruneOld();
+            $closed = app(GuestMonitor::class)->closeStaleSessions();
+            app(GuestMonitor::class)->pruneOldSessions();
+            $this->line("Removed {$pruned} rows not seen for a day; closed {$closed} offline guest sessions.");
+
+            return $failed ? self::FAILURE : self::SUCCESS;
+        } finally {
+            $lock->release();
         }
-
-        $pruned = MerakiLookup::pruneOld();
-        $closed = app(GuestMonitor::class)->closeStaleSessions();
-        app(GuestMonitor::class)->pruneOldSessions();
-        $this->line("Removed {$pruned} rows not seen for a day; closed {$closed} offline guest sessions.");
-
-        return $failed ? self::FAILURE : self::SUCCESS;
     }
 }
