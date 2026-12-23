@@ -109,6 +109,54 @@
     .field label { display: block; font-size: .82rem; font-weight: 600; margin: 0 0 5px; }
     .field input, .field select { width: 100% !important; padding: 10px 12px; border: 1px solid var(--adm-border); border-radius: 10px; font-size: .92rem; background: #fff; color: var(--adm-text); }
     .modal-foot { padding: 14px 20px; border-top: 1px solid var(--adm-border); background: #fafcff; display: flex; justify-content: flex-end; gap: 8px; }
+
+    @media (max-width: 860px) {
+        .wrap.admin-shell { padding: 14px 12px 48px; }
+        .adm-header { gap: 12px; margin-bottom: 14px; }
+        .adm-actions { width: 100%; }
+        .adm-nav { overflow-x: auto; flex-wrap: nowrap; }
+        .adm-nav-tab { white-space: nowrap; }
+        .toolbar { padding: 12px; gap: 10px; }
+        .search-box { min-width: 0; max-width: none; width: 100%; flex-wrap: wrap; }
+        .search-input { flex: 1; min-width: 180px; }
+        .filter-group { width: 100%; }
+        .pager { flex-direction: column; align-items: stretch; gap: 10px; }
+        .pager-links { justify-content: center; }
+
+        table.adm-table thead { display: none; }
+        table.adm-table, table.adm-table tbody, table.adm-table tr, table.adm-table td { display: block; width: 100%; }
+        table.adm-table tbody tr {
+            margin: 10px;
+            width: calc(100% - 20px);
+            border: 1px solid var(--adm-border);
+            border-radius: 12px;
+            background: #fff;
+            padding: 6px 12px;
+            box-shadow: 0 1px 2px rgba(15,23,42,.04);
+        }
+        table.adm-table tbody tr:hover { background: #fff; }
+        table.adm-table tbody td {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 9px 0;
+            border-bottom: 1px solid #f1f5f9;
+            text-align: right !important;
+        }
+        table.adm-table tbody td:last-child { border-bottom: 0; }
+        table.adm-table tbody td::before {
+            content: attr(data-label);
+            font-size: .74rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            color: var(--adm-muted);
+            text-align: left;
+            flex-shrink: 0;
+            padding-top: 2px;
+        }
+    }
 </style>
 @endpush
 
@@ -273,7 +321,7 @@
                 <tbody>
                 @forelse ($guests as $g)
                     <tr>
-                        <td>
+                        <td data-label="Status">
                             @if ($g['is_online'])
                                 <span class="pill pill-ok"><span class="pill-dot"></span>Online</span>
                                 <div class="sub-line">since {{ $g['started_at']->timezone($tz)->format('H:i') }}</div>
@@ -282,7 +330,7 @@
                                 <div class="sub-line">{{ $g['last_seen_at']->timezone($tz)->format('m-d H:i') }}</div>
                             @endif
                         </td>
-                        <td>
+                        <td data-label="Assessment">
                             @if ($g['status'] === 'blocked')
                                 <span class="pill pill-err">Blocked</span>
                             @elseif ($g['status'] === 'trusted')
@@ -297,15 +345,15 @@
                                 <div class="sub-line">{{ $g['note'] }}</div>
                             @endif
                         </td>
-                        <td>
+                        <td data-label="MAC / Device">
                             <span class="mac-chip">{{ $g['mac'] }}</span>
                             <div class="sub-line">{{ trim(($g['manufacturer'] ?? '').' '.($g['os'] ?? '')) ?: 'Unknown device' }}{{ $g['description'] ? ' · '.$g['description'] : '' }}</div>
                         </td>
-                        <td>
+                        <td data-label="Last IP / AP">
                             <div class="mono" style="font-size:.82rem">{{ $g['ip'] ?? '—' }}</div>
                             <div class="sub-line">{{ $g['ssid'] }} · {{ $g['ap_name'] ?? '—' }}</div>
                         </td>
-                        <td>
+                        <td data-label="Today's Sessions">
                             @if ($g['today_timeline'] !== [])
                                 <div>
                                     @foreach ($g['today_timeline'] as $seg)
@@ -319,11 +367,11 @@
                                 <span class="sub-line">No sessions today</span>
                             @endif
                         </td>
-                        <td>
+                        <td data-label="14-Day History">
                             <strong>{{ $g['days_seen'] }} day(s)</strong>
                             <div class="sub-line">{{ $g['total_duration_14d'] }} total</div>
                         </td>
-                        <td style="text-align:right;white-space:nowrap">
+                        <td data-label="Actions" style="text-align:right;white-space:nowrap">
                             <button
                                 type="button"
                                 class="a-btn a-btn-ghost a-btn-sm btn-guest-edit"

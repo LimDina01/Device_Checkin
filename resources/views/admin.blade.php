@@ -600,6 +600,56 @@
         z-index: 60;
     }
     .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 860px) {
+        .wrap.admin-shell { padding: 14px 12px 48px; }
+        .adm-header { gap: 12px; margin-bottom: 14px; }
+        .adm-actions { width: 100%; }
+        .adm-nav { overflow-x: auto; flex-wrap: nowrap; }
+        .adm-nav-tab { white-space: nowrap; }
+        .toolbar { padding: 12px; gap: 10px; }
+        .search-box { min-width: 0; max-width: none; width: 100%; flex-wrap: wrap; }
+        .search-input { flex: 1; min-width: 180px; }
+        .filter-group { width: 100%; }
+        .pager { flex-direction: column; align-items: stretch; gap: 10px; }
+        .pager-links { justify-content: center; }
+
+        table.adm-table thead { display: none; }
+        table.adm-table, table.adm-table tbody, table.adm-table tr, table.adm-table td { display: block; width: 100%; }
+        table.adm-table tbody tr {
+            margin: 10px;
+            width: calc(100% - 20px);
+            border: 1px solid var(--adm-border);
+            border-radius: 12px;
+            background: #fff;
+            padding: 6px 12px;
+            box-shadow: 0 1px 2px rgba(15,23,42,.04);
+        }
+        table.adm-table tbody tr:hover { background: #fff; }
+        table.adm-table tbody td {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 9px 0;
+            border-bottom: 1px solid #f1f5f9;
+            text-align: right !important;
+        }
+        table.adm-table tbody td:last-child { border-bottom: 0; }
+        table.adm-table tbody td::before {
+            content: attr(data-label);
+            font-size: .74rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            color: var(--adm-muted);
+            text-align: left;
+            flex-shrink: 0;
+            padding-top: 2px;
+        }
+        .person-cell { justify-content: flex-end; min-width: 0; text-align: right; }
+        .note-trunc { max-width: none; }
+    }
 </style>
 @endpush
 
@@ -801,7 +851,7 @@
                         $note = $d->naming_note ?? '';
                     @endphp
                     <tr>
-                        <td>
+                        <td data-label="Staff Member">
                             <div class="person-cell">
                                 <div class="avatar">{{ $initials ?: '?' }}</div>
                                 <div>
@@ -810,17 +860,17 @@
                                 </div>
                             </div>
                         </td>
-                        <td>
+                        <td data-label="Telegram">
                             <div style="font-weight:600">{{ $p?->telegram_username ? '@'.$p->telegram_username : '—' }}</div>
                             @if ($tgName !== '')
                                 <div class="sub-line">{{ $tgName }}</div>
                             @endif
                         </td>
-                        <td>
+                        <td data-label="Device">
                             <div style="font-weight:600">{{ $d->label ?? 'Device' }}</div>
                             <div class="sub-line">{{ trim(($d->manufacturer ?? '').' '.($d->os ?? '')) ?: ($d->platform ?? '—') }}</div>
                         </td>
-                        <td>
+                        <td data-label="MAC Address">
                             @if ($d->mac)
                                 <button type="button" class="mac-chip" data-copy="{{ $d->mac }}" title="Click to copy MAC">
                                     {{ $d->mac }}
@@ -829,8 +879,8 @@
                                 <span class="pill pill-warn"><span class="pill-dot"></span>MAC pending</span>
                             @endif
                         </td>
-                        <td class="mono" style="font-size:.82rem">{{ $d->last_ip }}</td>
-                        <td>
+                        <td data-label="Last IP" class="mono" style="font-size:.82rem">{{ $d->last_ip }}</td>
+                        <td data-label="Wi-Fi / AP">
                             @if ($d->ssid)
                                 <span class="pill pill-slate">{{ $d->ssid }}</span>
                             @else
@@ -840,7 +890,7 @@
                                 <div class="sub-line">{{ $d->ap_name }}</div>
                             @endif
                         </td>
-                        <td>
+                        <td data-label="Meraki Status">
                             @if ($d->named_in_controller_at)
                                 <span class="pill pill-ok"><span class="pill-dot"></span>Named</span>
                             @elseif (! $d->mac)
@@ -857,7 +907,7 @@
                                 <span class="sub-line">{{ $note ?: '—' }}</span>
                             @endif
                         </td>
-                        <td style="white-space:nowrap">
+                        <td data-label="Last Seen" style="white-space:nowrap">
                             @if ($d->last_seen_at)
                                 <div style="font-weight:500">{{ $d->last_seen_at->timezone($tz)->format('Y-m-d H:i') }}</div>
                                 <div class="sub-line">{{ $d->last_seen_at->diffForHumans() }}</div>
@@ -865,7 +915,7 @@
                                 <span class="sub-line">—</span>
                             @endif
                         </td>
-                        <td style="text-align:right;white-space:nowrap">
+                        <td data-label="Actions" style="text-align:right;white-space:nowrap">
                             <button
                                 type="button"
                                 class="a-btn a-btn-ghost a-btn-sm btn-edit-row"
