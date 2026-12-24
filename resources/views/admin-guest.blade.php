@@ -92,6 +92,10 @@
     .mac-chip { display: inline-flex; padding: 4px 8px; border-radius: 7px; background: #f1f5f9; border: 1px solid #e2e8f0; font-family: ui-monospace, Consolas, monospace; font-size: .8rem; color: #0f172a; }
     .sess-chip { display: inline-block; padding: 2px 7px; margin: 2px 3px 2px 0; border-radius: 6px; background: #f1f5f9; border: 1px solid #e2e8f0; font-size: .75rem; font-family: ui-monospace, Consolas, monospace; }
     .sess-chip.live { background: var(--adm-ok-bg); border-color: var(--adm-ok-bd); color: var(--adm-ok-fg); }
+    .sess-more-btn { background: transparent; border: 1px dashed #cbd5e1; color: var(--adm-accent); border-radius: 6px; padding: 2px 7px; font-size: .73rem; font-weight: 600; cursor: pointer; margin: 2px 0; }
+    .sess-more-btn:hover { background: var(--adm-accent-soft); border-color: var(--adm-accent); }
+    .sess-extra { display: none; }
+    .sess-extra.open { display: inline; }
 
     .pager { padding: 14px 18px; border-top: 1px solid var(--adm-border); background: #fafcff; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; font-size: .84rem; color: var(--adm-muted); }
     .pager-links { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
@@ -360,14 +364,29 @@
                         </td>
                         <td data-label="Today's Sessions">
                             @if ($g['today_timeline'] !== [])
+                                @php
+                                    $allSegs = array_reverse($g['today_timeline']);
+                                    $previewSegs = array_slice($allSegs, 0, 3);
+                                    $extraSegs = array_slice($allSegs, 3);
+                                @endphp
                                 <div>
-                                    @foreach ($g['today_timeline'] as $seg)
+                                    @foreach ($previewSegs as $seg)
                                         <span class="sess-chip {{ $seg['online'] ? 'live' : '' }}" title="{{ $seg['ap'] ?? '' }}">
                                             {{ $seg['start'] }}–{{ $seg['end'] }} ({{ \App\Services\GuestMonitor::formatDuration($seg['minutes']) }})
                                         </span>
                                     @endforeach
+                                    @if (count($extraSegs) > 0)
+                                        <span class="sess-extra">
+                                            @foreach ($extraSegs as $seg)
+                                                <span class="sess-chip {{ $seg['online'] ? 'live' : '' }}" title="{{ $seg['ap'] ?? '' }}">
+                                                    {{ $seg['start'] }}–{{ $seg['end'] }} ({{ \App\Services\GuestMonitor::formatDuration($seg['minutes']) }})
+                                                </span>
+                                            @endforeach
+                                        </span>
+                                        <button type="button" class="sess-more-btn" data-count="{{ count($extraSegs) }}">+{{ count($extraSegs) }} more</button>
+                                    @endif
                                 </div>
-                                <div class="sub-line">Total today: <strong>{{ $g['today_duration'] }}</strong></div>
+                                <div class="sub-line">Total today: <strong>{{ $g['today_duration'] }}</strong> · {{ count($allSegs) }} {{ count($allSegs) === 1 ? 'session' : 'sessions' }}</div>
                             @else
                                 <span class="sub-line">No sessions today</span>
                             @endif
@@ -469,6 +488,14 @@
     document.getElementById('gm-close').addEventListener('click', close);
     document.getElementById('gm-cancel').addEventListener('click', close);
     modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+
+    document.querySelectorAll('.sess-more-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const extra = btn.previousElementSibling;
+            const open = extra.classList.toggle('open');
+            btn.textContent = open ? 'Show less' : '+' + btn.dataset.count + ' more';
+        });
+    });
 })();
 </script>
 @endpush
