@@ -17,6 +17,7 @@ class GuestMonitor
     public function recordFromSync(array $rows, Carbon $now): void
     {
         $guestSsids = array_map('strtolower', (array) config('checkin.guest_ssids', ['CBVH-Guest']));
+        $guestAps = array_map('strtolower', (array) config('checkin.guest_aps', []));
         if ($guestSsids === []) {
             return;
         }
@@ -28,6 +29,10 @@ class GuestMonitor
         foreach ($rows as $row) {
             $ssid = strtolower((string) ($row['ssid'] ?? ''));
             if ($ssid === '' || ! in_array($ssid, $guestSsids, true)) {
+                continue;
+            }
+            $ap = strtolower(trim((string) ($row['ap_name'] ?? '')));
+            if ($guestAps !== [] && ($ap === '' || ! in_array($ap, $guestAps, true))) {
                 continue;
             }
             $seenAt = $row['last_seen_at'] instanceof Carbon ? $row['last_seen_at'] : $now;
@@ -140,7 +145,10 @@ class GuestMonitor
         $frequencyThreshold = max(2, (int) config('checkin.guest_suspect_daily_connections', 6));
         $duration3dThreshold = max(60, (int) config('checkin.guest_suspect_3d_minutes', 540));
 
+        $guestAps = array_map('strtolower', (array) config('checkin.guest_aps', []));
+
         $sessions = GuestSession::where('last_seen_at', '>=', $windowStartUtc)
+            ->when($guestAps !== [], fn ($q) => $q->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(ap_name)'), $guestAps))
             ->orderBy('started_at')
             ->get();
 

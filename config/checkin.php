@@ -50,6 +50,17 @@ return [
 
     // Guest Wi-Fi behavioral monitoring (admin portal only).
     'guest_ssids' => array_values(array_filter(array_map('trim', explode(',', (string) env('GUEST_SSIDS', 'CBVH-Guest'))))),
+    'guest_aps' => array_values(array_filter(array_map('trim', explode(',', (string) env('GUEST_APS', implode(',', [
+        'CBVH-PP-GF-AP01', 'CBVH-PP-GF-AP02', 'CBVH-PP-GF-AP03', 'CBVH-PP-GF-AP04', 'CBVH-PP-GF-AP05',
+        'CBVH-PP-MF-AP01', 'CBVH-PP-MF-AP02',
+        'CBVH-PP-F1-AP01', 'CBVH-PP-F1-AP02', 'CBVH-PP-F1-AP03', 'CBVH-PP-F1-AP04',
+        'CBVH-PP-F2-AP01', 'CBVH-PP-F2-AP02', 'CBVH-PP-F2-AP03', 'CBVH-PP-F2-AP04',
+        'CBVH-PP-F3-AP01', 'CBVH-PP-F3-AP02', 'CBVH-PP-F3-AP03', 'CBVH-PP-F3-AP04', 'CBVH-PP-F3-AP05',
+        'CBVH-PP-F4-AP01', 'CBVH-PP-F4-AP02', 'CBVH-PP-F4-AP03', 'CBVH-PP-F4-AP04',
+        'CBVH-PP-F5-AP01', 'CBVH-PP-F5-AP02', 'CBVH-PP-F5-AP04', 'CBVH-PP-F5-AP05',
+        'CBVH-PP-F6-AP03', 'CBVH-PP-F6-AP04',
+        'CBVH-PP-OUT-01',
+    ])))))),
     'guest_session_gap_minutes' => (int) env('GUEST_SESSION_GAP_MINUTES', 10),
     'guest_suspect_consecutive_days' => (int) env('GUEST_SUSPECT_CONSECUTIVE_DAYS', 6),
     'guest_suspect_daily_connections' => (int) env('GUEST_SUSPECT_DAILY_CONNECTIONS', 6),
