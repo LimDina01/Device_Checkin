@@ -716,6 +716,7 @@
                 <span class="pill pill-err" style="margin-left:4px;padding:1px 7px">{{ $suspectCount }}</span>
             @endif
         </a>
+        <a href="{{ route('admin.guest.report') }}" class="adm-nav-tab">Weekly Report</a>
     </nav>
 
     {{-- Alerts --}}

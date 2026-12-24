@@ -28,6 +28,9 @@ Route::middleware('office')->group(function () {
 
         Route::get('/admin/guest', [GuestMonitorController::class, 'index'])->name('admin.guest');
         Route::get('/admin/guest/export', [GuestMonitorController::class, 'export'])->name('admin.guest.export');
+        Route::get('/admin/guest/report', [GuestMonitorController::class, 'weeklyReport'])->name('admin.guest.report');
+        Route::get('/admin/guest/report/export', [GuestMonitorController::class, 'exportWeeklySummary'])->name('admin.guest.report.export');
+        Route::get('/admin/guest/report/export-detail', [GuestMonitorController::class, 'exportWeeklyDetail'])->name('admin.guest.report.export-detail');
         Route::patch('/admin/guest/{mac}', [GuestMonitorController::class, 'update'])->name('admin.guest.update');
         Route::post('/admin/guest/{mac}/policy', [GuestMonitorController::class, 'setPolicy'])->name('admin.guest.policy');
     });

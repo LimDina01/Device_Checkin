@@ -114,10 +114,10 @@ class GuestMonitorTest extends TestCase
         $this->get('/admin/guest?filter=suspect')
             ->assertOk()
             ->assertSee('11:22:33:44:55:01')
-            ->assertSee('Connection Frequency (6x today)')
+            ->assertSee('Connection Frequency (6 times today)')
             ->assertSee('Usage Duration')
             ->assertSee('11:22:33:44:55:03')
-            ->assertSee('Consecutive Days (6d)')
+            ->assertSee('Consecutive Days (6 days)')
             ->assertDontSee('11:22:33:44:55:02');
 
         // ASC / DESC sorting by today_minutes
@@ -155,5 +155,62 @@ class GuestMonitorTest extends TestCase
         ])->assertRedirect()->assertSessionHas('status');
 
         $this->assertSame('blocked', GuestDevice::where('mac', '11:22:33:44:55:01')->value('status'));
+    }
+
+    public function test_weekly_report_and_summary_detail_csv_exports_work(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $weekStart = now()->timezone(config('checkin.display_timezone'))->startOfWeek(\Illuminate\Support\Carbon::MONDAY);
+
+        // MAC A: 6 consecutive days (Mon-Sat) + 6 connections on Tuesday (10h total across Mon-Wed)
+        for ($d = 0; $d < 6; $d++) {
+            $day = $weekStart->copy()->addDays($d)->setTime(9, 0)->utc();
+            $count = $d === 1 ? 6 : 1;
+            for ($i = 0; $i < $count; $i++) {
+                $s = $day->copy()->addMinutes($i * 65);
+                GuestSession::create([
+                    'mac' => 'aa:aa:aa:aa:aa:01',
+                    'network_id' => 'N_HQ',
+                    'ssid' => 'CBVH-Guest',
+                    'ip' => '172.16.250.21',
+                    'ap_name' => 'CBVH-PP-F2-AP01',
+                    'manufacturer' => 'Apple',
+                    'os' => 'iOS',
+                    'started_at' => $s,
+                    'last_seen_at' => $s->copy()->addMinutes(60),
+                    'ended_at' => $s->copy()->addMinutes(60),
+                ]);
+            }
+        }
+
+        // Extra 4 hours on Monday so Mon-Wed > 9 hours
+        $monExtra = $weekStart->copy()->setTime(13, 0)->utc();
+        GuestSession::create([
+            'mac' => 'aa:aa:aa:aa:aa:01',
+            'network_id' => 'N_HQ',
+            'ssid' => 'CBVH-Guest',
+            'ip' => '172.16.250.21',
+            'ap_name' => 'CBVH-PP-F2-AP01',
+            'started_at' => $monExtra,
+            'last_seen_at' => $monExtra->copy()->addMinutes(240),
+            'ended_at' => $monExtra->copy()->addMinutes(240),
+        ]);
+
+        $weekStr = $weekStart->toDateString();
+
+        $this->get("/admin/guest/report?week={$weekStr}")
+            ->assertOk()
+            ->assertSee('aa:aa:aa:aa:aa:01')
+            ->assertSee('6 days (Mon–Sat)')
+            ->assertSee('Tue (6 times)')
+            ->assertSee('Mon–Wed');
+
+        $summaryCsv = $this->get("/admin/guest/report/export?week={$weekStr}")->assertOk()->streamedContent();
+        $this->assertStringContainsString('aa:aa:aa:aa:aa:01', $summaryCsv);
+        $this->assertStringContainsString('Tue (6 times)', $summaryCsv);
+
+        $detailCsv = $this->get("/admin/guest/report/export-detail?week={$weekStr}")->assertOk()->streamedContent();
+        $this->assertStringContainsString('aa:aa:aa:aa:aa:01', $detailCsv);
+        $this->assertStringContainsString('CBVH-PP-F2-AP01', $detailCsv);
     }
 }

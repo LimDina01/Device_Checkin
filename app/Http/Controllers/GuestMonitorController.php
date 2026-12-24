@@ -8,6 +8,7 @@ use App\Services\GuestMonitor;
 use App\Services\MacLookup\MerakiLookup;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 
 class GuestMonitorController extends Controller
 {
@@ -246,6 +247,153 @@ class GuestMonitorController extends Controller
                     });
             }
 
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function weeklyReport(Request $request, GuestMonitor $monitor)
+    {
+        $tz = config('checkin.display_timezone', 'Asia/Phnom_Penh');
+        $weekParam = trim((string) $request->query('week', ''));
+        $weekStart = $weekParam !== ''
+            ? Carbon::parse($weekParam, $tz)->startOfWeek(Carbon::MONDAY)
+            : now()->timezone($tz)->startOfWeek(Carbon::MONDAY);
+
+        $report = $monitor->weeklyReport($weekStart);
+        $q = trim((string) $request->query('q', ''));
+        $rows = $report['rows'];
+
+        if ($q !== '') {
+            $needle = mb_strtolower($q);
+            $rows = $rows->filter(function (array $r) use ($needle) {
+                $hay = mb_strtolower(implode(' ', array_filter([
+                    $r['mac'], $r['ip'], $r['main_ap'], $r['manufacturer'], $r['os'], $r['description'], $r['note'],
+                    implode(' ', $r['categories']), $r['high_freq_label'], $r['over_3d_label'],
+                ])));
+
+                return str_contains($hay, $needle);
+            })->values();
+        }
+
+        $perPage = (int) $request->query('per_page', 25);
+        if (! in_array($perPage, [15, 25, 50, 100], true)) {
+            $perPage = 25;
+        }
+        $page = max(1, (int) $request->query('page', 1));
+        $paginator = new LengthAwarePaginator(
+            $rows->forPage($page, $perPage)->values(),
+            $rows->count(),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()],
+        );
+
+        return view('admin-guest-report', [
+            'rows' => $paginator,
+            'allCount' => $report['rows']->count(),
+            'counts' => [
+                'consecutive' => $report['rows']->where('hit_consecutive', true)->count(),
+                'frequency' => $report['rows']->where('hit_frequency', true)->count(),
+                'duration' => $report['rows']->where('hit_duration', true)->count(),
+            ],
+            'weekStart' => $report['start'],
+            'weekEnd' => $report['end'],
+            'prevWeek' => $report['start']->copy()->subWeek()->toDateString(),
+            'nextWeek' => $report['start']->copy()->addWeek()->toDateString(),
+            'thisWeek' => now()->timezone($tz)->startOfWeek(Carbon::MONDAY)->toDateString(),
+            'lastWeek' => now()->timezone($tz)->startOfWeek(Carbon::MONDAY)->subWeek()->toDateString(),
+            'q' => $q,
+            'perPage' => $perPage,
+            'suspectCount' => $monitor->summarizeAll()->where('is_suspicious', true)->count(),
+        ]);
+    }
+
+    public function exportWeeklySummary(Request $request, GuestMonitor $monitor)
+    {
+        $tz = config('checkin.display_timezone', 'Asia/Phnom_Penh');
+        $weekParam = trim((string) $request->query('week', ''));
+        $weekStart = $weekParam !== ''
+            ? Carbon::parse($weekParam, $tz)->startOfWeek(Carbon::MONDAY)
+            : now()->timezone($tz)->startOfWeek(Carbon::MONDAY);
+
+        $report = $monitor->weeklyReport($weekStart);
+        $filename = 'weekly-suspect-summary-'.$report['start']->format('Ymd').'-to-'.$report['end']->format('Ymd').'.csv';
+
+        return response()->streamDownload(function () use ($report) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, [
+                'Week', 'MAC', 'Device', 'Hostname', 'Main AP', 'Last IP',
+                'Matched Categories', 'Consecutive Days (6+)', 'High-Frequency Days (6+ times/day)', '3-Day Usage (>9h)',
+                'Days Seen', 'Total Sessions', 'Total Week Time', 'Status', 'Note',
+            ]);
+            $weekLabel = $report['start']->format('Y-m-d').' to '.$report['end']->format('Y-m-d');
+            foreach ($report['rows'] as $r) {
+                fputcsv($out, [
+                    $weekLabel,
+                    $r['mac'],
+                    trim(($r['manufacturer'] ?? '').' '.($r['os'] ?? '')),
+                    $r['description'] ?? '',
+                    $r['main_ap'] ?? '',
+                    $r['ip'] ?? '',
+                    implode(', ', $r['categories']),
+                    $r['consecutive_label'],
+                    $r['high_freq_label'],
+                    $r['over_3d_label'],
+                    $r['days_seen'],
+                    $r['total_sessions'],
+                    $r['total_duration'],
+                    $r['status'],
+                    $r['note'] ?? '',
+                ]);
+            }
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function exportWeeklyDetail(Request $request, GuestMonitor $monitor)
+    {
+        $tz = config('checkin.display_timezone', 'Asia/Phnom_Penh');
+        $weekParam = trim((string) $request->query('week', ''));
+        $weekStart = $weekParam !== ''
+            ? Carbon::parse($weekParam, $tz)->startOfWeek(Carbon::MONDAY)
+            : now()->timezone($tz)->startOfWeek(Carbon::MONDAY);
+
+        $report = $monitor->weeklyReport($weekStart);
+        $filename = 'weekly-suspect-detail-'.$report['start']->format('Ymd').'-to-'.$report['end']->format('Ymd').'.csv';
+
+        return response()->streamDownload(function () use ($report, $tz) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, [
+                'MAC', 'Matched Categories', 'Day', 'Started At', 'Ended / Last Seen',
+                'Duration (min)', 'Duration', 'State', 'SSID', 'AP', 'IP', 'Device', 'Hostname', 'Note',
+            ]);
+
+            foreach ($report['rows'] as $r) {
+                $cats = implode(', ', $r['categories']);
+                $device = trim(($r['manufacturer'] ?? '').' '.($r['os'] ?? ''));
+                foreach ($r['sessions']->sortByDesc('started_at') as $s) {
+                    $mins = max(1, (int) $s->started_at->diffInMinutes($s->last_seen_at));
+                    $localStart = $s->started_at->copy()->timezone($tz);
+                    fputcsv($out, [
+                        $r['mac'],
+                        $cats,
+                        $localStart->format('D Y-m-d'),
+                        $localStart->format('Y-m-d H:i:s'),
+                        $s->last_seen_at->copy()->timezone($tz)->format('Y-m-d H:i:s'),
+                        $mins,
+                        GuestMonitor::formatDuration($mins),
+                        $s->ended_at === null ? 'Online' : 'Offline',
+                        $s->ssid,
+                        $s->ap_name,
+                        $s->ip,
+                        $device,
+                        $s->description,
+                        $r['note'] ?? '',
+                    ]);
+                }
+            }
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
